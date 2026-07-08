@@ -1,0 +1,324 @@
+import { z } from 'zod';
+import { createClient } from '@/lib/supabase/client';
+import { Database } from '@/types/supabase';
+import { ServiceResult, ServiceError } from '../types';
+
+// Zod schema for cafeId validation - temporarily disabled for testing
+const CafeIdSchema = z.string().min(1, 'Cafe ID is required');
+const CategoryIdSchema = z.string().min(1, 'Category ID is required');
+const ProductIdSchema = z.string().min(1, 'Product ID is required');
+
+// Product type from database
+type ProductRow = Database['public']['Tables']['products']['Row'];
+
+// Selected product fields for public queries
+export type ProductPublicSelect = Pick<
+  ProductRow,
+  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured'
+>;
+
+// Product admin select type
+export type ProductAdminSelect = Pick<
+  ProductRow,
+  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured' | 'sort_order' | 'created_at' | 'updated_at'
+>;
+
+// Create product input type
+export interface CreateProductInput {
+  cafeId: string;
+  name: string;
+  description?: string | null;
+  price: number;
+  image_url?: string | null;
+  category_id?: string | null;
+  is_available?: boolean;
+  is_featured?: boolean;
+  sort_order?: number;
+}
+
+// Update product input type
+export interface UpdateProductInput {
+  name?: string;
+  description?: string | null;
+  price?: number;
+  image_url?: string | null;
+  category_id?: string | null;
+  is_available?: boolean;
+  is_featured?: boolean;
+  sort_order?: number;
+}
+
+/**
+ * Get all products for a specific cafe
+ * @param cafeId - The UUID of the cafe
+ * @returns ServiceResult with array of products or error
+ */
+export async function getProductsByCafe(cafeId: string): Promise<ServiceResult<ProductPublicSelect[]>> {
+  // Validate cafeId with Zod
+  const validationResult = CafeIdSchema.safeParse(cafeId);
+  
+  if (!validationResult.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: validationResult.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, description, price, image_url, category_id, is_available')
+      .eq('cafe_id', cafeId);
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to fetch products',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as ProductPublicSelect[] };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Get all products for a specific cafe (admin function)
+ * @param cafeId - The UUID of the cafe
+ * @returns ServiceResult with array of products or error
+ */
+export async function getProductsByCafeForAdmin(cafeId: string): Promise<ServiceResult<ProductAdminSelect[]>> {
+  // Validate cafeId with Zod
+  const validationResult = CafeIdSchema.safeParse(cafeId);
+  
+  if (!validationResult.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: validationResult.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .eq('cafe_id', cafeId)
+      .order('sort_order', { ascending: true });
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to fetch products',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as ProductAdminSelect[] };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Get products for a specific category
+ * @param cafeId - The UUID of the cafe
+ * @param categoryId - The UUID of the category
+ * @returns ServiceResult with array of products or error
+ */
+export async function getProductsByCategory(cafeId: string, categoryId: string): Promise<ServiceResult<ProductPublicSelect[]>> {
+  // Validate cafeId with Zod
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  // Validate categoryId with Zod
+  const categoryIdValidation = CategoryIdSchema.safeParse(categoryId);
+  
+  if (!categoryIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid category ID format',
+      details: categoryIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('products')
+      .select('id, name, description, price, image_url, category_id, is_available')
+      .eq('cafe_id', cafeId)
+      .eq('category_id', categoryId)
+      .eq('is_available', true)
+      .order('sort_order', { ascending: true });
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to fetch products by category',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as ProductPublicSelect[] };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Create a new product for a specific cafe
+ * @param input - Product data to create
+ * @returns ServiceResult with created product or error
+ */
+export async function createProduct(input: CreateProductInput): Promise<ServiceResult<ProductAdminSelect>> {
+  // Validate cafeId
+  const cafeIdValidation = CafeIdSchema.safeParse(input.cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('products')
+      .insert({
+        cafe_id: input.cafeId,
+        name: input.name,
+        description: input.description,
+        price: input.price,
+        image_url: input.image_url,
+        category_id: input.category_id,
+        is_available: input.is_available ?? true,
+        is_featured: input.is_featured ?? false,
+        sort_order: input.sort_order ?? 0,
+      } as Database['public']['Tables']['products']['Insert'])
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .single();
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to create product',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as ProductAdminSelect };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Update an existing product
+ * @param cafeId - The UUID of the cafe
+ * @param productId - The UUID of the product to update
+ * @param input - Product data to update
+ * @returns ServiceResult with updated product or error
+ */
+export async function updateProduct(cafeId: string, productId: string, input: UpdateProductInput): Promise<ServiceResult<ProductAdminSelect>> {
+  // Validate cafeId
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  // Validate productId
+  const productIdValidation = ProductIdSchema.safeParse(productId);
+  
+  if (!productIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid product ID format',
+      details: productIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('products')
+      .update(input as Database['public']['Tables']['products']['Update'])
+      .eq('cafe_id', cafeId)
+      .eq('id', productId)
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .single();
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to update product',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as ProductAdminSelect };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}

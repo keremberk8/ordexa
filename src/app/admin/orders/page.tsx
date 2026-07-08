@@ -1,0 +1,813 @@
+'use client';
+
+import React, { useEffect, useState, Suspense } from 'react';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { 
+  getOrdersByCafe, 
+  updateOrderStatusForCafe, 
+  updatePaymentStatusForCafe,
+  OrderAdminSelect 
+} from '@/lib/db/services/orderService';
+import { 
+  getTablesByCafe,
+  TableAdminSelect 
+} from '@/lib/db/services/tableService';
+import { 
+  getPendingServiceCalls,
+  updateServiceCall,
+  getCallTypeLabel,
+  getCallTypeIcon
+} from '@/lib/db/services/serviceCallService';
+import { getAverageRating } from '@/lib/db/services/reviewService';
+import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/validators/order.schema';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Label } from '@/components/ui/label';
+import { createClient } from '@/lib/supabase/client';
+// import { useToastClient } from '@/hooks/use-toast';
+
+export const dynamic = 'force-dynamic';
+
+function AdminOrdersContent() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
+  const cafeId = searchParams.get('cafe_id');
+  const [orders, setOrders] = useState<OrderAdminSelect[]>([]);
+  const [tables, setTables] = useState<TableAdminSelect[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+  const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [receiptModalOpen, setReceiptModalOpen] = useState(false);
+  const [selectedOrder, setSelectedOrder] = useState<OrderAdminSelect | null>(null);
+  const [tableChangeModalOpen, setTableChangeModalOpen] = useState(false);
+  const [paymentModalOpen, setPaymentModalOpen] = useState(false);
+  const [newTableId, setNewTableId] = useState<string | null>(null);
+  const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
+  const [serviceCalls, setServiceCalls] = useState<any[]>([]);
+  const [averageRating, setAverageRating] = useState<{ average: number; count: number }>({ average: 0, count: 0 });
+
+  useEffect(() => {
+    async function fetchData() {
+      if (!cafeId) {
+        setLoading(false);
+        setError("Kafe bilgisi bulunamadı");
+        return;
+      }
+
+      setLoading(true);
+      
+      const [ordersResult, tablesResult, serviceCallsResult, ratingResult] = await Promise.all([
+        getOrdersByCafe(cafeId),
+        getTablesByCafe(cafeId),
+        getPendingServiceCalls(cafeId),
+        getAverageRating(cafeId),
+      ]);
+      
+      if (ordersResult.ok) {
+        setOrders(ordersResult.data);
+      } else {
+        setError(`${ordersResult.error.message}`);
+      }
+      
+      if (tablesResult.ok) {
+        setTables(tablesResult.data);
+      }
+      
+      if (serviceCallsResult.ok) {
+        setServiceCalls(serviceCallsResult.data);
+        // Play notification sound if there are new service calls
+        if (serviceCallsResult.data.length > 0) {
+          playNotificationSound();
+        }
+      }
+      
+      if (ratingResult.ok) {
+        setAverageRating(ratingResult.data);
+      }
+      
+      setLoading(false);
+    }
+
+    fetchData();
+
+    // Setup realtime subscriptions
+    if (cafeId) {
+      const supabase = createClient();
+      
+      // Subscribe to orders
+      const ordersChannel = supabase
+        .channel(`orders-${cafeId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'orders',
+            filter: `cafe_id=eq.${cafeId}`,
+          },
+          (payload) => {
+            console.log('Order change:', payload);
+            // Refresh orders on any change
+            getOrdersByCafe(cafeId).then(result => {
+              if (result.ok) {
+                setOrders(result.data);
+                // Play notification sound for new orders
+                if (payload.eventType === 'INSERT') {
+                  playNotificationSound();
+                }
+              }
+            });
+          }
+        )
+        .subscribe();
+
+      // Subscribe to service calls
+      const serviceCallsChannel = supabase
+        .channel(`service_calls-${cafeId}`)
+        .on(
+          'postgres_changes',
+          {
+            event: '*',
+            schema: 'public',
+            table: 'service_calls',
+            filter: `cafe_id=eq.${cafeId}`,
+          },
+          (payload) => {
+            console.log('Service call change:', payload);
+            // Refresh service calls on any change
+            getPendingServiceCalls(cafeId).then(result => {
+              if (result.ok) {
+                setServiceCalls(result.data);
+                // Play notification sound for new service calls
+                if (payload.eventType === 'INSERT') {
+                  playNotificationSound();
+                }
+              }
+            });
+          }
+        )
+        .subscribe();
+
+      // Cleanup subscriptions on unmount
+      return () => {
+        ordersChannel.unsubscribe();
+        serviceCallsChannel.unsubscribe();
+      };
+    }
+  }, [cafeId]);
+
+  const playNotificationSound = () => {
+    // Create a simple beep sound using Web Audio API
+    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
+    const oscillator = audioContext.createOscillator();
+    const gainNode = audioContext.createGain();
+    
+    oscillator.connect(gainNode);
+    gainNode.connect(audioContext.destination);
+    
+    oscillator.frequency.value = 800;
+    oscillator.type = 'sine';
+    gainNode.gain.value = 0.3;
+    
+    oscillator.start();
+    oscillator.stop(audioContext.currentTime + 0.2);
+  };
+
+  const handleServiceCallUpdate = async (callId: string) => {
+    const result = await updateServiceCall({ id: callId, status: 'completed' });
+    if (result.ok) {
+      setServiceCalls(serviceCalls.filter(call => call.id !== callId));
+    }
+  };
+
+  const handleStatusUpdate = async (orderId: string, newStatus: string) => {
+    if (!cafeId) {
+      alert("Kafe bilgisi bulunamadı");
+      return;
+    }
+
+    setUpdatingOrderId(orderId);
+    const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
+    
+    if (result.ok) {
+      setOrders(orders.map(order => 
+        order.id === orderId ? { ...order, status: newStatus } : order
+      ));
+    } else {
+      alert(result.error.message);
+    }
+    
+    setUpdatingOrderId(null);
+  };
+
+  const handleTableChange = async () => {
+    if (!cafeId || !selectedOrder || !newTableId) {
+      alert("Eksik bilgi");
+      return;
+    }
+
+    // Note: This would require a new service function to update table_id
+    // For now, we'll alert that this feature needs backend support
+    alert("Masa değiştirme özelliği için backend güncellemesi gerekli");
+    setTableChangeModalOpen(false);
+    setNewTableId(null);
+  };
+
+  const handlePayment = async () => {
+    if (!cafeId || !selectedOrder) {
+      alert("Eksik bilgi");
+      return;
+    }
+
+    setUpdatingOrderId(selectedOrder.id);
+    
+    // Update payment status and complete order
+    const result = await updatePaymentStatusForCafe(cafeId, selectedOrder.id, {
+      payment_status: PAYMENT_STATUSES.PAID,
+      payment_method: paymentMethod,
+    });
+
+    if (result.ok) {
+      // Also update order status to completed
+      const statusResult = await updateOrderStatusForCafe(cafeId, selectedOrder.id, {
+        status: ORDER_STATUSES.COMPLETED,
+      });
+
+      if (statusResult.ok) {
+        setOrders(orders.map(order => 
+          order.id === selectedOrder.id 
+            ? { ...order, payment_status: PAYMENT_STATUSES.PAID, status: ORDER_STATUSES.COMPLETED } 
+            : order
+        ));
+        alert("Ödeme alındı ve hesap kapatıldı");
+      }
+    } else {
+      alert(result.error.message);
+    }
+    
+    setUpdatingOrderId(null);
+    setPaymentModalOpen(false);
+    setSelectedOrder(null);
+  };
+
+  const handlePrintReceipt = () => {
+    if (!selectedOrder) return;
+    
+    const printContent = `
+      <div style="font-family: monospace; width: 80mm; margin: 0 auto; padding: 10px;">
+        <h2 style="text-align: center; margin-bottom: 20px;">ADİSYON FİŞİ</h2>
+        <div style="border-bottom: 1px dashed #000; margin-bottom: 10px;"></div>
+        <p><strong>Sipariş No:</strong> ${selectedOrder.order_number}</p>
+        <p><strong>Tarih:</strong> ${new Date(selectedOrder.created_at).toLocaleString('tr-TR')}</p>
+        <p><strong>Durum:</strong> ${selectedOrder.status}</p>
+        <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+        ${selectedOrder.items?.map(item => `
+          <div style="display: flex; justify-content: space-between;">
+            <span>${item.quantity}x ${item.product_name}</span>
+            <span>${(item.unit_price * item.quantity).toFixed(2)} ₺</span>
+          </div>
+        `).join('') || ''}
+        <div style="border-bottom: 1px dashed #000; margin: 10px 0;"></div>
+        <div style="display: flex; justify-content: space-between; font-weight: bold;">
+          <span>Ara Toplam:</span>
+          <span>${selectedOrder.total_amount.toFixed(2)} ₺</span>
+        </div>
+        <div style="display: flex; justify-content: space-between;">
+          <span>KDV (%18):</span>
+          <span>${selectedOrder.tax_amount.toFixed(2)} ₺</span>
+        </div>
+        <div style="display: flex; justify-content: space-between; font-weight: bold; font-size: 1.2em; margin-top: 10px;">
+          <span>TOPLAM:</span>
+          <span>${selectedOrder.final_amount.toFixed(2)} ₺</span>
+        </div>
+        ${selectedOrder.special_requests ? `
+          <div style="border-top: 1px dashed #000; margin: 10px 0; padding-top: 10px;">
+            <p><strong>Özel İstek:</strong> ${selectedOrder.special_requests}</p>
+          </div>
+        ` : ''}
+        <div style="border-top: 1px dashed #000; margin: 20px 0; padding-top: 10px; text-align: center;">
+          <p>Teşekkür ederiz!</p>
+        </div>
+      </div>
+    `;
+
+    const printWindow = window.open('', '_blank');
+    if (printWindow) {
+      printWindow.document.write(`
+        <html>
+          <head>
+            <title>Adisyon Fişi - ${selectedOrder.order_number}</title>
+            <style>
+              body { margin: 0; padding: 20px; }
+              @media print {
+                body { margin: 0; padding: 0; }
+              }
+            </style>
+          </head>
+          <body>${printContent}</body>
+        </html>
+      `);
+      printWindow.document.close();
+      printWindow.print();
+    }
+  };
+
+  // Calculate daily revenue and statistics
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  const todayOrders = orders.filter(order => 
+    order.status === ORDER_STATUSES.COMPLETED && 
+    new Date(order.created_at) >= today
+  );
+  const dailyRevenue = todayOrders.reduce((sum, order) => sum + order.final_amount, 0);
+  const dailyOrderCount = todayOrders.length;
+
+  // Calculate best selling product
+  const productSales: Record<string, { name: string; count: number; revenue: number }> = {};
+  orders.forEach(order => {
+    if (order.items) {
+      order.items.forEach(item => {
+        const productName = item.product_name || 'Unknown';
+        if (!productSales[productName]) {
+          productSales[productName] = { name: productName, count: 0, revenue: 0 };
+        }
+        productSales[productName].count += item.quantity;
+        productSales[productName].revenue += item.unit_price * item.quantity;
+      });
+    }
+  });
+
+  const bestSellingProduct = Object.values(productSales).sort((a, b) => b.count - a.count)[0] || null;
+
+  const getStatusColor = (status: string) => {
+    switch (status) {
+      case ORDER_STATUSES.COMPLETED:
+        return 'bg-green-500';
+      case ORDER_STATUSES.CANCELLED:
+        return 'bg-red-500';
+      case ORDER_STATUSES.READY:
+        return 'bg-blue-500';
+      case ORDER_STATUSES.PREPARING:
+        return 'bg-yellow-500';
+      case ORDER_STATUSES.CONFIRMED:
+        return 'bg-purple-500';
+      default:
+        return 'bg-gray-500';
+    }
+  };
+
+  const getNextActions = (status: string) => {
+    switch (status) {
+      case ORDER_STATUSES.PENDING:
+        return [
+          { label: 'Onayla', status: ORDER_STATUSES.CONFIRMED, variant: 'default' as const, color: 'bg-primary' },
+          { label: 'İptal', status: ORDER_STATUSES.CANCELLED, variant: 'destructive' as const, color: 'bg-destructive' },
+        ];
+      case ORDER_STATUSES.CONFIRMED:
+        return [
+          { label: 'Hazırlanıyor', status: ORDER_STATUSES.PREPARING, variant: 'default' as const, color: 'bg-yellow-500' },
+          { label: 'İptal', status: ORDER_STATUSES.CANCELLED, variant: 'destructive' as const, color: 'bg-destructive' },
+        ];
+      case ORDER_STATUSES.PREPARING:
+        return [
+          { label: 'Hazır', status: ORDER_STATUSES.READY, variant: 'default' as const, color: 'bg-blue-500' },
+          { label: 'İptal', status: ORDER_STATUSES.CANCELLED, variant: 'destructive' as const, color: 'bg-destructive' },
+        ];
+      case ORDER_STATUSES.READY:
+        return [
+          { label: 'Tamamlandı', status: ORDER_STATUSES.COMPLETED, variant: 'default' as const, color: 'bg-green-500' },
+          { label: 'İptal', status: ORDER_STATUSES.CANCELLED, variant: 'destructive' as const, color: 'bg-destructive' },
+        ];
+      case ORDER_STATUSES.COMPLETED:
+        return [];
+      case ORDER_STATUSES.CANCELLED:
+        return [];
+      default:
+        return [];
+    }
+  };
+
+  if (!cafeId) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <Card className="max-w-md mx-auto">
+          <CardContent className="pt-12 text-center">
+            <div className="text-6xl mb-4">⚠️</div>
+            <h3 className="text-xl font-semibold mb-2">Kafe Bilgisi Bulunamadı</h3>
+            <p className="text-muted-foreground mb-4">Lütfen kafe slug ile giriş yapın veya super admin panelinden kafe seçin.</p>
+            <Button onClick={() => router.push('/admin/login')}>
+              Giriş Sayfasına Dön
+            </Button>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  if (loading) {
+    return (
+      <div className="space-y-6">
+        <Skeleton className="h-8 w-48" />
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {[1, 2, 3, 4, 5, 6].map((i) => (
+            <Card key={i}>
+              <Skeleton className="h-32" />
+              <CardHeader>
+                <Skeleton className="h-6 w-3/4" />
+              </CardHeader>
+              <CardContent>
+                <Skeleton className="h-20" />
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <Card className="border-destructive">
+        <CardHeader>
+          <CardTitle className="text-destructive">Hata</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <p>{error}</p>
+        </CardContent>
+      </Card>
+    );
+  }
+
+  return (
+    <div className="space-y-6">
+      {/* Navigation */}
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">📋 Sipariş Yönetimi</h1>
+          <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
+        </div>
+        <div className="flex gap-2">
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🪑 Masa Yönetimi
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/menu?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍽️ Menü Yönetimi
+          </Button>
+        </div>
+      </div>
+
+      {/* Dashboard Summary Cards */}
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+        <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-green-700">Günlük Ciro</CardDescription>
+            <CardTitle className="text-3xl font-bold text-green-700">{dailyRevenue.toFixed(2)} ₺</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-green-600">Bugün tamamlanan siparişler</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-blue-50 to-blue-100 border-blue-200">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-blue-700">Tamamlanan Sipariş</CardDescription>
+            <CardTitle className="text-3xl font-bold text-blue-700">{dailyOrderCount}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-blue-600">Bugün başarılı siparişler</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-purple-50 to-purple-100 border-purple-200">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-purple-700">Aktif Siparişler</CardDescription>
+            <CardTitle className="text-3xl font-bold text-purple-700">{orders.filter(o => o.status !== ORDER_STATUSES.COMPLETED && o.status !== ORDER_STATUSES.CANCELLED).length}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-purple-600">Şu anki aktif siparişler</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-orange-50 to-orange-100 border-orange-200">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-orange-700">En Çok Satan</CardDescription>
+            <CardTitle className="text-xl font-bold text-orange-700 truncate">{bestSellingProduct?.name || 'Veri yok'}</CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-orange-600">{bestSellingProduct ? `${bestSellingProduct.count} adet satıldı` : 'Henüz satış yok'}</p>
+          </CardContent>
+        </Card>
+
+        <Card className="bg-gradient-to-br from-pink-50 to-pink-100 border-pink-200">
+          <CardHeader className="pb-2">
+            <CardDescription className="text-pink-700">Müşteri Memnuniyeti</CardDescription>
+            <CardTitle className="text-3xl font-bold text-pink-700">
+              {averageRating.count > 0 ? `${averageRating.average.toFixed(1)} / 5` : '-'}
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            <p className="text-sm text-pink-600">
+              {averageRating.count > 0 
+                ? `${averageRating.count} değerlendirme` 
+                : 'Henüz değerlendirme yok'}
+            </p>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Service Calls Notification Panel */}
+      {serviceCalls.length > 0 && (
+        <Card className="bg-gradient-to-r from-red-50 to-orange-50 border-red-200">
+          <CardHeader>
+            <CardTitle className="text-xl flex items-center gap-2">
+              🔔 Servis Çağrıları
+              <Badge variant="destructive">{serviceCalls.length}</Badge>
+            </CardTitle>
+            <CardDescription>
+              Bekleyen servis çağrıları
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="space-y-3">
+              {serviceCalls.map((call) => (
+                <div key={call.id} className="flex items-center justify-between bg-white p-4 rounded-lg border border-red-200">
+                  <div className="flex items-center gap-3">
+                    <span className="text-3xl">{getCallTypeIcon(call.call_type)}</span>
+                    <div>
+                      <div className="font-semibold">
+                        {call.tables?.name || call.tables?.table_number || 'Bilinmeyen Masa'}
+                      </div>
+                      <div className="text-sm text-muted-foreground">
+                        {getCallTypeLabel(call.call_type)}
+                      </div>
+                    </div>
+                  </div>
+                  <Button
+                    size="sm"
+                    onClick={() => handleServiceCallUpdate(call.id)}
+                    className="bg-green-600 hover:bg-green-700"
+                  >
+                    Gidildi
+                  </Button>
+                </div>
+              ))}
+            </div>
+          </CardContent>
+        </Card>
+      )}
+
+      <div className="flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">Canlı Mutfak Paneli</h1>
+          <p className="text-muted-foreground">Toplam {orders.length} aktif sipariş</p>
+        </div>
+      </div>
+
+      {orders.length === 0 ? (
+        <Card className="max-w-md mx-auto">
+          <CardContent className="pt-12 text-center">
+            <div className="text-6xl mb-4">🔔</div>
+            <h3 className="text-xl font-semibold mb-2">Henüz yeni bir sipariş gelmedi</h3>
+            <p className="text-muted-foreground">Siparişler anlık olarak burada belirecektir</p>
+          </CardContent>
+        </Card>
+      ) : (
+        <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+          {orders.map((order) => (
+            <Card key={order.id} className="overflow-hidden">
+              <CardHeader className={`${getStatusColor(order.status)} text-white`}>
+                <div className="flex items-center justify-between">
+                  <div>
+                    <CardTitle className="text-white">Sipariş #{order.order_number}</CardTitle>
+                    <CardDescription className="text-white/80">
+                      {new Date(order.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                    </CardDescription>
+                  </div>
+                  <Badge className="bg-white text-black">
+                    {order.status}
+                  </Badge>
+                </div>
+              </CardHeader>
+              <CardContent className="pt-6">
+                <div className="space-y-3 mb-6">
+                  {order.items && order.items.map((item, index) => (
+                    <div key={index} className="flex justify-between items-center">
+                      <span className="text-sm">
+                        <span className="font-medium">{item.quantity}x</span> {item.product_name}
+                      </span>
+                      <span className="text-sm font-medium">
+                        {(item.unit_price * item.quantity).toFixed(2)} ₺
+                      </span>
+                    </div>
+                  ))}
+                </div>
+                
+                <div className="border-t pt-4 mb-6">
+                  <div className="flex justify-between text-lg font-bold">
+                    <span>Toplam</span>
+                    <span className="text-primary">{order.final_amount.toFixed(2)} ₺</span>
+                  </div>
+                </div>
+
+                <div className="flex flex-wrap gap-2 mb-4">
+                  {getNextActions(order.status).map((action) => (
+                    <Button
+                      key={action.status}
+                      onClick={() => handleStatusUpdate(order.id, action.status)}
+                      disabled={updatingOrderId === order.id}
+                      variant={action.variant}
+                      className="flex-1"
+                    >
+                      {updatingOrderId === order.id ? '...' : action.label}
+                    </Button>
+                  ))}
+                </div>
+
+                <div className="flex flex-wrap gap-2 pt-4 border-t">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedOrder(order);
+                      setReceiptModalOpen(true);
+                    }}
+                    className="flex-1"
+                  >
+                    🧾 Fiş
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setSelectedOrder(order);
+                      setTableChangeModalOpen(true);
+                    }}
+                    className="flex-1"
+                  >
+                    🔄 Masa Değiştir
+                  </Button>
+                  {order.status !== ORDER_STATUSES.COMPLETED && (
+                    <Button
+                      variant="default"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedOrder(order);
+                        setPaymentModalOpen(true);
+                      }}
+                      className="flex-1 bg-green-600 hover:bg-green-700"
+                    >
+                      💰 Ödeme Al
+                    </Button>
+                  )}
+                </div>
+              </CardContent>
+            </Card>
+          ))}
+        </div>
+      )}
+
+      {/* Receipt Modal */}
+      <Dialog open={receiptModalOpen} onOpenChange={setReceiptModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Adisyon Fişi</DialogTitle>
+            <DialogDescription>Sipariş #{selectedOrder?.order_number}</DialogDescription>
+          </DialogHeader>
+          {selectedOrder && (
+            <div className="font-mono text-sm space-y-2 bg-gray-50 p-4 rounded-lg">
+              <div className="border-b border-dashed pb-2 mb-2">
+                <p><strong>Sipariş No:</strong> {selectedOrder.order_number}</p>
+                <p><strong>Tarih:</strong> {new Date(selectedOrder.created_at).toLocaleString('tr-TR')}</p>
+                <p><strong>Durum:</strong> {selectedOrder.status}</p>
+              </div>
+              {selectedOrder.items?.map((item, index) => (
+                <div key={index} className="flex justify-between">
+                  <span>{item.quantity}x {item.product_name}</span>
+                  <span>{(item.unit_price * item.quantity).toFixed(2)} ₺</span>
+                </div>
+              ))}
+              <div className="border-t border-dashed pt-2 mt-2">
+                <div className="flex justify-between font-bold">
+                  <span>Ara Toplam:</span>
+                  <span>{selectedOrder.total_amount.toFixed(2)} ₺</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>KDV (%18):</span>
+                  <span>{selectedOrder.tax_amount.toFixed(2)} ₺</span>
+                </div>
+                <div className="flex justify-between font-bold text-lg mt-2">
+                  <span>TOPLAM:</span>
+                  <span>{selectedOrder.final_amount.toFixed(2)} ₺</span>
+                </div>
+              </div>
+              {selectedOrder.special_requests && (
+                <div className="border-t border-dashed pt-2 mt-2">
+                  <p><strong>Özel İstek:</strong> {selectedOrder.special_requests}</p>
+                </div>
+              )}
+            </div>
+          )}
+          <DialogFooter>
+            <Button onClick={handlePrintReceipt}>🖨️ Yazdır</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Table Change Modal */}
+      <Dialog open={tableChangeModalOpen} onOpenChange={setTableChangeModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Masa Değiştir</DialogTitle>
+            <DialogDescription>Sipariş #{selectedOrder?.order_number} için yeni masa seçin</DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Yeni Masa</Label>
+              <Select value={newTableId || ''} onValueChange={setNewTableId}>
+                <SelectTrigger>
+                  <SelectValue placeholder="Masa seçin" />
+                </SelectTrigger>
+                <SelectContent>
+                  {tables.map((table) => (
+                    <SelectItem key={table.id} value={table.id}>
+                      {table.name || table.table_number}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setTableChangeModalOpen(false)}>
+              İptal
+            </Button>
+            <Button onClick={handleTableChange}>Değiştir</Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Payment Modal */}
+      <Dialog open={paymentModalOpen} onOpenChange={setPaymentModalOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Ödeme Al / Hesabı Kapat</DialogTitle>
+            <DialogDescription>
+              Sipariş #{selectedOrder?.order_number} - {selectedOrder?.final_amount.toFixed(2)} ₺
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-4">
+            <div>
+              <Label>Ödeme Yöntemi</Label>
+              <Select value={paymentMethod} onValueChange={(value: 'cash' | 'card') => setPaymentMethod(value)}>
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="cash">💵 Nakit</SelectItem>
+                  <SelectItem value="card">💳 Kredi Kartı</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="bg-blue-50 p-4 rounded-lg">
+              <p className="text-sm text-blue-700">
+                <strong>Toplam Tutar:</strong> {selectedOrder?.final_amount.toFixed(2)} ₺
+              </p>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setPaymentModalOpen(false)}>
+              İptal
+            </Button>
+            <Button 
+              onClick={handlePayment}
+              disabled={updatingOrderId === selectedOrder?.id}
+              className="bg-green-600 hover:bg-green-700"
+            >
+              {updatingOrderId === selectedOrder?.id ? 'İşleniyor...' : 'Ödeme Al ve Kapat'}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    </div>
+  );
+}
+
+export default function AdminOrdersPage() {
+  return (
+    <Suspense fallback={<div>Yükleniyor...</div>}>
+      <AdminOrdersContent />
+    </Suspense>
+  );
+}
