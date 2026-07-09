@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/client';
+import { createClient } from '@/lib/supabase/server';
 
 // Generate a proper UUID for the cafe
 const cafeId = '550e8400-e29b-41d4-a716-446655440000';
@@ -18,7 +18,7 @@ const defaultCategories = [
     cafe_id: cafeId,
     name: 'Ana Yemekler',
     description: 'Ana yemek seçenekleri',
-    icon: '�',
+    icon: '🍽️',
     color: '#f97316',
     sort_order: 2,
     is_active: true,
