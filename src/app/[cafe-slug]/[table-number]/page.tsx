@@ -91,7 +91,7 @@ function CafeMenuContent() {
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   
   const { categories, loading: categoriesLoading, error: categoriesError } = useCategoriesClient(cafeId || '');
-  const { products, loading: productsLoading, error: productsError } = useProductsClient(cafeId || '', selectedCategoryId || '');
+  const { products, loading: productsLoading, error: productsError } = useProductsClient(cafeId || '', selectedCategoryId || null);
   const { addToCart, removeFromCart, updateQuantity, cartCount, cart, cartTotal, clearCart } = useCartClient();
 
   // Fetch cafe and table data
@@ -430,7 +430,7 @@ function CafeMenuContent() {
       {featuredProducts.length > 0 && (
         <div className="container mx-auto px-4 py-8 bg-gradient-to-b from-primary/5 to-background">
           <div className="mb-6">
-            <h2 className="text-2xl font-bold mb-2">⭐ Öne Çıkanlar</h2>
+            <h2 className="text-2xl font-bold mb-2">⭐ Günün Önerileri</h2>
             <p className="text-muted-foreground">Şefin seçimleri ve haftanın popüleri</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
@@ -663,7 +663,7 @@ function CafeMenuContent() {
             className="w-14 h-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 flex items-center justify-center text-2xl"
             title="Garson Çağır"
           >
-            ↔️
+            🧑‍🍳
           </Button>
           <Button
             onClick={() => setBillModalOpen(true)}

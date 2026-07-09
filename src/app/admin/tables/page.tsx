@@ -234,6 +234,26 @@ function AdminTablesContent() {
     }
   };
 
+  const handleToggleOccupancy = async (table: TableWithOccupancy) => {
+    if (!cafeId) {
+      alert("Kafe bilgisi bulunamadı");
+      return;
+    }
+
+    const newOccupiedStatus = !table.is_occupied;
+    
+    const result = await updateTableForCafe(cafeId, table.id, {
+      is_occupied: newOccupiedStatus
+    });
+
+    if (result.ok) {
+      setTables(tables.map(t => t.id === table.id ? { ...t, is_occupied: newOccupiedStatus } : t));
+      alert(newOccupiedStatus ? 'Masa dolu olarak işaretlendi' : 'Masa boş olarak işaretlendi');
+    } else {
+      alert(`Hata: ${result.error.message}`);
+    }
+  };
+
   const handleDeleteTable = async (tableId: string) => {
     if (!cafeId) return;
     
@@ -534,6 +554,14 @@ function AdminTablesContent() {
                   <p className="text-sm text-muted-foreground">Müsait</p>
                 </div>
               )}
+              <Button
+                onClick={() => handleToggleOccupancy(table)}
+                variant="outline"
+                size="sm"
+                className="w-full mt-4"
+              >
+                {table.is_occupied ? 'Boşa Al' : 'Dolu Yap'}
+              </Button>
             </CardContent>
           </Card>
         ))}

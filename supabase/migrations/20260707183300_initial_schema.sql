@@ -200,6 +200,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
     description TEXT,
     icon VARCHAR(50) DEFAULT '🎉',
     image_url TEXT,
+    discount_percentage DECIMAL(5, 2),
     is_active BOOLEAN DEFAULT true,
     sort_order INTEGER DEFAULT 0,
     deleted_at TIMESTAMP WITH TIME ZONE,
@@ -212,6 +213,23 @@ CREATE INDEX IF NOT EXISTS idx_campaigns_cafe_id ON campaigns(cafe_id);
 CREATE INDEX IF NOT EXISTS idx_campaigns_is_active ON campaigns(is_active);
 CREATE INDEX IF NOT EXISTS idx_campaigns_sort_order ON campaigns(sort_order);
 CREATE INDEX IF NOT EXISTS idx_campaigns_deleted_at ON campaigns(deleted_at);
+
+-- ============================================
+-- CAMPAIGN PRODUCTS TABLE
+-- ============================================
+CREATE TABLE IF NOT EXISTS campaign_products (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    campaign_id UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
+    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
+    discount_percentage DECIMAL(5, 2),
+    discount_price DECIMAL(10, 2),
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
+    UNIQUE(campaign_id, product_id)
+);
+
+-- Indexes for campaign products
+CREATE INDEX IF NOT EXISTS idx_campaign_products_campaign_id ON campaign_products(campaign_id);
+CREATE INDEX IF NOT EXISTS idx_campaign_products_product_id ON campaign_products(product_id);
 
 -- ============================================
 -- COUPONS TABLE
