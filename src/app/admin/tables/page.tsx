@@ -327,6 +327,11 @@ function AdminTablesContent() {
       return;
     }
 
+    if (allTables.length === 0) {
+      alert('Yazdırılacak masa bulunamadı.');
+      return;
+    }
+
     const printContent = `
       <div style="font-family: Arial, sans-serif; padding: 20px;">
         <h1 style="text-align: center; margin-bottom: 30px;">Tüm Masaların QR Kodları</h1>
@@ -364,7 +369,9 @@ function AdminTablesContent() {
         </html>
       `);
       printWindow.document.close();
-      printWindow.print();
+      setTimeout(() => {
+        printWindow.print();
+      }, 500);
     }
   };
 
@@ -422,9 +429,19 @@ function AdminTablesContent() {
   return (
     <div className="space-y-6">
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">Masa Yönetimi</h1>
-          <p className="text-muted-foreground">Toplam {tables.length} masa • {occupiedCount} dolu • {emptyCount} boş</p>
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => window.location.href = '/admin/login'}
+            className="h-10 w-10"
+          >
+            ←
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold">Masa Yönetimi</h1>
+            <p className="text-muted-foreground">Toplam {tables.length} masa • {occupiedCount} dolu • {emptyCount} boş</p>
+          </div>
         </div>
         <div className="flex items-center gap-4">
           <div className="bg-primary/10 px-4 py-2 rounded-lg">

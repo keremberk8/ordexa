@@ -19,6 +19,8 @@ function OrderStatusContent() {
   const orderId = searchParams.get('order_id');
   const cafeId = searchParams.get('cafe_id');
   const tableId = searchParams.get('table_id');
+  const cafeSlug = searchParams.get('cafe_slug');
+  const tableNumber = searchParams.get('table_number');
   
   const [order, setOrder] = useState<any>(null);
   const [loading, setLoading] = useState(true);
@@ -275,15 +277,19 @@ function OrderStatusContent() {
           </div>
 
           {/* Action Button */}
-          {order.status === ORDER_STATUSES.COMPLETED && (
-            <Button 
-              onClick={() => router.push(`/?cafe_id=${cafeId}&table_id=${tableId}`)}
-              className="w-full"
-              size="lg"
-            >
-              Yeni Sipariş Ver
-            </Button>
-          )}
+          <Button 
+            onClick={() => {
+              if (cafeSlug && tableNumber) {
+                router.push(`/${cafeSlug}/${tableNumber}`);
+              } else {
+                router.push('/');
+              }
+            }}
+            className="w-full"
+            size="lg"
+          >
+            Menüye Dön
+          </Button>
         </CardContent>
       </Card>
 

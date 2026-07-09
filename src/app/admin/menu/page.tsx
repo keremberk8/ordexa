@@ -347,6 +347,21 @@ function AdminMenuContent() {
     setProductDialogOpen(true);
   };
 
+  const handleQuickPriceUpdate = async (productId: string, newPrice: number) => {
+    if (!cafeId) {
+      alert("Kafe bilgisi bulunamadı");
+      return;
+    }
+
+    const result = await updateProduct(cafeId, productId, { price: newPrice });
+    if (result.ok) {
+      setProducts(products.map(p => p.id === productId ? result.data : p));
+      alert("Fiyat güncellendi");
+    } else {
+      alert(result.error.message);
+    }
+  };
+
   const parseBulkText = () => {
     const lines = bulkText.split('\n').filter(line => line.trim());
     const parsed = lines.map(line => {
@@ -511,7 +526,17 @@ function AdminMenuContent() {
   return (
     <div className="container mx-auto px-4 py-8" style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
       <div className="flex items-center justify-between mb-8" style={{ backgroundColor: '#ffffff', padding: '24px', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-        <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => window.location.href = '/admin/login'}
+            className="h-10 w-10"
+          >
+            ←
+          </Button>
+          <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
+        </div>
         <div className="flex gap-2">
           <Button
             variant={activeTab === 'categories' ? 'default' : 'outline'}
@@ -1066,7 +1091,24 @@ function AdminMenuContent() {
                     {products.map((product) => (
                       <TableRow key={product.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
                         <TableCell className="font-medium" style={{ color: '#1e293b' }}>{product.name}</TableCell>
-                        <TableCell style={{ color: '#059669', fontWeight: '600' }}>{product.price.toFixed(2)} ₺</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-2">
+                            <Input
+                              type="number"
+                              step="0.01"
+                              defaultValue={product.price}
+                              onBlur={(e) => {
+                                const newPrice = parseFloat(e.target.value);
+                                if (newPrice !== product.price && newPrice > 0) {
+                                  handleQuickPriceUpdate(product.id, newPrice);
+                                }
+                              }}
+                              className="w-24 h-8 text-sm"
+                              style={{ color: '#059669', fontWeight: '600' }}
+                            />
+                            <span className="text-sm">₺</span>
+                          </div>
+                        </TableCell>
                         <TableCell>{categories.find(c => c.id === product.category_id)?.name || '-'}</TableCell>
                         <TableCell>
                           <Badge variant={product.is_available ? 'default' : 'secondary'} style={{ 

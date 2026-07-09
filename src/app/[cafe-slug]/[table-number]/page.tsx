@@ -286,7 +286,7 @@ function CafeMenuContent() {
         setCouponDiscount(0);
         setAppliedCoupon(null);
         // Redirect to order status page
-        router.push(`/order-status?order_id=${result.data.id}&cafe_id=${cafeId}&table_id=${tableId}`);
+        router.push(`/order-status?order_id=${result.data.id}&cafe_id=${cafeId}&table_id=${tableId}&cafe_slug=${cafeSlug}&table_number=${tableNumber}`);
       } else {
         alert(result.error.message);
       }

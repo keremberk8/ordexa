@@ -27,6 +27,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Label } from '@/components/ui/label';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { createClient } from '@/lib/supabase/client';
 // import { useToastClient } from '@/hooks/use-toast';
 
@@ -176,6 +177,35 @@ function AdminOrdersContent() {
     oscillator.start();
     oscillator.stop(audioContext.currentTime + 0.2);
   };
+
+  // Calculate daily product sales
+  const dailyProductSales = React.useMemo(() => {
+    const today = new Date();
+    today.setHours(0, 0, 0, 0);
+    
+    const productMap = new Map<string, { productName: string; quantity: number; totalAmount: number }>();
+    
+    orders.forEach(order => {
+      const orderDate = new Date(order.created_at);
+      if (orderDate >= today && order.status === 'completed' && order.items) {
+        order.items.forEach((item: any) => {
+          const existing = productMap.get(item.product_id);
+          if (existing) {
+            existing.quantity += item.quantity;
+            existing.totalAmount += item.total_price;
+          } else {
+            productMap.set(item.product_id, {
+              productName: item.product_name || item.product_id,
+              quantity: item.quantity,
+              totalAmount: item.total_price
+            });
+          }
+        });
+      }
+    });
+    
+    return Array.from(productMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
+  }, [orders]);
 
   const handleServiceCallUpdate = async (callId: string) => {
     const result = await updateServiceCall({ id: callId, status: 'completed' });
@@ -446,9 +476,19 @@ function AdminOrdersContent() {
     <div className="space-y-6">
       {/* Navigation */}
       <div className="flex items-center justify-between">
-        <div>
-          <h1 className="text-3xl font-bold">📋 Sipariş Yönetimi</h1>
-          <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
+        <div className="flex items-center gap-4">
+          <Button
+            variant="ghost"
+            size="icon"
+            onClick={() => router.push('/admin/login')}
+            className="h-10 w-10"
+          >
+            ←
+          </Button>
+          <div>
+            <h1 className="text-3xl font-bold">📋 Sipariş Yönetimi</h1>
+            <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
+          </div>
         </div>
         <div className="flex gap-2">
           <Button
@@ -526,6 +566,40 @@ function AdminOrdersContent() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Bugün Satılanlar */}
+      <Card>
+        <CardHeader>
+          <CardTitle>📊 Bugün Satılanlar</CardTitle>
+          <CardDescription>Ürün bazlı günlük satış detayları</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {dailyProductSales.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Bugün henüz satış yok
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Adet</TableHead>
+                  <TableHead>Toplam Tutar</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {dailyProductSales.map((item, index) => (
+                  <TableRow key={index}>
+                    <TableCell className="font-medium">{item.productName}</TableCell>
+                    <TableCell>{item.quantity} adet</TableCell>
+                    <TableCell className="text-green-600 font-semibold">{item.totalAmount.toFixed(2)} ₺</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
 
       {/* Service Calls Notification Panel */}
       {serviceCalls.length > 0 && (
