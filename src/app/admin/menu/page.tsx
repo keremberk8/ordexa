@@ -2,6 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
+import Tesseract from 'tesseract.js';
 import { 
   getCategoriesByCafe, 
   createCategoryForCafe, 
@@ -362,20 +363,44 @@ function AdminMenuContent() {
     setParsedProducts(parsed);
   };
 
-  const handleOcrUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handleOcrUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (file) {
       const reader = new FileReader();
-      reader.onloadend = () => {
+      reader.onloadend = async () => {
         setOcrImage(reader.result as string);
-        // Mock OCR results - in production, this would call an OCR API
-        setTimeout(() => {
-          setOcrResults([
-            { name: 'Hamburger', price: 150, description: 'Dana köfte, özel sos' },
-            { name: 'Pizza', price: 180, description: 'Mozzarella, domates, fesleğen' },
-            { name: 'Coca Cola', price: 25, description: '330ml' },
-          ]);
-        }, 1000);
+        
+        try {
+          const result = await Tesseract.recognize(
+            file,
+            'tur',
+            {
+              logger: (m: any) => console.log(m)
+            }
+          );
+          
+          const text = result.data.text;
+          const lines = text.split('\n').filter(line => line.trim());
+          
+          const parsed = lines.map(line => {
+            // Try to extract price from the line
+            const priceMatch = line.match(/(\d+[.,]?\d*)\s*(?:₺|TL|tl)?/);
+            const price = priceMatch ? parseFloat(priceMatch[1].replace(',', '.')) : 0;
+            
+            // Remove price from line to get name
+            const name = line.replace(/(\d+[.,]?\d*)\s*(?:₺|TL|tl)?/g, '').trim();
+            
+            if (name && price > 0) {
+              return { name, price, description: '' };
+            }
+            return null;
+          }).filter(Boolean) as Array<{ name: string; price: number; description: string }>;
+          
+          setOcrResults(parsed);
+        } catch (error) {
+          console.error('OCR Error:', error);
+          alert('OCR işlemi başarısız oldu. Lütfen tekrar deneyin.');
+        }
       };
       reader.readAsDataURL(file);
     }
@@ -461,7 +486,10 @@ function AdminMenuContent() {
           <CardContent className="pt-12 text-center">
             <div className="text-6xl mb-4">⚠️</div>
             <h3 className="text-xl font-semibold mb-2">Kafe Bilgisi Bulunamadı</h3>
-            <p className="text-muted-foreground">Lütfen geçerli bir kafe ID'si ile admin paneline erişin.</p>
+            <p className="text-muted-foreground mb-4">Lütfen kafe slug ile giriş yapın veya super admin panelinden kafe seçin.</p>
+            <Button onClick={() => window.location.href = '/admin/login'}>
+              Giriş Sayfasına Dön
+            </Button>
           </CardContent>
         </Card>
       </div>
