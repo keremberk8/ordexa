@@ -117,6 +117,9 @@ CREATE TABLE IF NOT EXISTS products (
     preparation_time INTEGER,
     sort_order INTEGER DEFAULT 0,
     options JSONB DEFAULT '[]',
+    department VARCHAR(50) DEFAULT 'kitchen',
+    stock_quantity INTEGER DEFAULT 0,
+    min_stock_threshold INTEGER DEFAULT 10,
     deleted_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
@@ -178,6 +181,7 @@ CREATE TABLE IF NOT EXISTS order_items (
     special_instructions TEXT,
     options JSONB DEFAULT '{}',
     status VARCHAR(50) DEFAULT 'pending',
+    product_department VARCHAR(50) DEFAULT 'kitchen',
     deleted_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
@@ -203,6 +207,7 @@ CREATE TABLE IF NOT EXISTS campaigns (
     discount_percentage DECIMAL(5, 2),
     is_active BOOLEAN DEFAULT true,
     sort_order INTEGER DEFAULT 0,
+    products JSONB DEFAULT '[]',
     deleted_at TIMESTAMP WITH TIME ZONE,
     created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
     updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
@@ -213,23 +218,6 @@ CREATE INDEX IF NOT EXISTS idx_campaigns_cafe_id ON campaigns(cafe_id);
 CREATE INDEX IF NOT EXISTS idx_campaigns_is_active ON campaigns(is_active);
 CREATE INDEX IF NOT EXISTS idx_campaigns_sort_order ON campaigns(sort_order);
 CREATE INDEX IF NOT EXISTS idx_campaigns_deleted_at ON campaigns(deleted_at);
-
--- ============================================
--- CAMPAIGN PRODUCTS TABLE
--- ============================================
-CREATE TABLE IF NOT EXISTS campaign_products (
-    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
-    campaign_id UUID NOT NULL REFERENCES campaigns(id) ON DELETE CASCADE,
-    product_id UUID NOT NULL REFERENCES products(id) ON DELETE CASCADE,
-    discount_percentage DECIMAL(5, 2),
-    discount_price DECIMAL(10, 2),
-    created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
-    UNIQUE(campaign_id, product_id)
-);
-
--- Indexes for campaign products
-CREATE INDEX IF NOT EXISTS idx_campaign_products_campaign_id ON campaign_products(campaign_id);
-CREATE INDEX IF NOT EXISTS idx_campaign_products_product_id ON campaign_products(product_id);
 
 -- ============================================
 -- COUPONS TABLE
@@ -393,6 +381,34 @@ BEGIN
     RETURN order_num;   
 END;
 $$ LANGUAGE plpgsql;
+
+-- ============================================
+-- ORDER_HISTORY TABLE
+-- ============================================
+CREATE TABLE IF NOT EXISTS order_history (
+    id UUID PRIMARY KEY DEFAULT uuid_generate_v4(),
+    cafe_id UUID NOT NULL REFERENCES cafes(id) ON DELETE CASCADE,
+    order_id UUID REFERENCES orders(id) ON DELETE SET NULL,
+    table_id UUID REFERENCES tables(id) ON DELETE SET NULL,
+    order_number VARCHAR(50) NOT NULL,
+    status VARCHAR(50) NOT NULL,
+    total_amount DECIMAL(10, 2) NOT NULL,
+    final_amount DECIMAL(10, 2) NOT NULL,
+    payment_method VARCHAR(50),
+    payment_status VARCHAR(50) NOT NULL,
+    items JSONB NOT NULL,
+    special_requests TEXT,
+    completed_at TIMESTAMP WITH TIME ZONE,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL
+);
+
+-- Indexes for order_history
+CREATE INDEX IF NOT EXISTS idx_order_history_cafe_id ON order_history(cafe_id);
+CREATE INDEX IF NOT EXISTS idx_order_history_order_id ON order_history(order_id);
+CREATE INDEX IF NOT EXISTS idx_order_history_table_id ON order_history(table_id);
+CREATE INDEX IF NOT EXISTS idx_order_history_status ON order_history(status);
+CREATE INDEX IF NOT EXISTS idx_order_history_completed_at ON order_history(completed_at DESC);
+CREATE INDEX IF NOT EXISTS idx_order_history_created_at ON order_history(created_at DESC);
 
 -- ============================================
 -- REALTIME SUBSCRIPTIONS

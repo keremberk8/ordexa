@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import { QRCodeSVG } from 'qrcode.react';
 import { 
   getTablesByCafe, 
@@ -15,6 +15,7 @@ import { createClient } from '@/lib/supabase/client';
 import { 
   getTablesWithOccupancyByCafe,
   getTableOpenOrdersByCafe,
+  updateOrderItemQuantity,
   OrderAdminSelect 
 } from '@/lib/db/services/orderService';
 import { Button } from '@/components/ui/button';
@@ -41,6 +42,7 @@ type TableWithOccupancy = {
 
 function AdminTablesContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const cafeId = searchParams.get('cafe_id');
   const [tables, setTables] = useState<TableWithOccupancy[]>([]);
   const [allTables, setAllTables] = useState<TableAdminSelect[]>([]);
@@ -272,13 +274,37 @@ function AdminTablesContent() {
   };
 
   const handleTableClick = async (table: TableWithOccupancy) => {
-    if (!cafeId || !table.is_occupied) return;
+    if (!cafeId) return;
     
     setSelectedTable(table);
     const ordersResult = await getTableOpenOrdersByCafe(cafeId, table.id);
     if (ordersResult.ok) {
       setSelectedTableOrders(ordersResult.data);
       setOrderModalOpen(true);
+    }
+  };
+
+  const handleReduceOrderItem = async (orderId: string, productId: string, currentQuantity: number) => {
+    if (!cafeId) return;
+    
+    if (currentQuantity <= 1) {
+      if (!confirm('Bu ürünü siparişten kaldırmak istediğinizden emin misiniz?')) return;
+    }
+    
+    const newQuantity = currentQuantity - 1;
+    const result = await updateOrderItemQuantity(orderId, productId, newQuantity);
+    
+    if (result.ok) {
+      // Refresh orders
+      if (selectedTable) {
+        const ordersResult = await getTableOpenOrdersByCafe(cafeId, selectedTable.id);
+        if (ordersResult.ok) {
+          setSelectedTableOrders(ordersResult.data);
+        }
+      }
+      alert('Sipariş güncellendi');
+    } else {
+      alert(`Hata: ${result.error.message}`);
     }
   };
 
@@ -433,7 +459,7 @@ function AdminTablesContent() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => window.location.href = '/admin/login'}
+            onClick={() => window.history.back()}
             className="h-10 w-10"
           >
             ←
@@ -443,7 +469,7 @@ function AdminTablesContent() {
             <p className="text-muted-foreground">Toplam {tables.length} masa • {occupiedCount} dolu • {emptyCount} boş</p>
           </div>
         </div>
-        <div className="flex items-center gap-4">
+        <div className="flex items-center gap-4 flex-wrap">
           <div className="bg-primary/10 px-4 py-2 rounded-lg">
             <span className="text-sm font-medium">Aktif Ciro: </span>
             <span className="text-lg font-bold text-primary">{totalCurrentAmount.toFixed(2)} ₺</span>
@@ -455,6 +481,41 @@ function AdminTablesContent() {
           >
             🖨️ Tüm Masaların QR Kodlarını Yazdır
           </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            📋 Siparişler
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/menu?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍽️ Menü
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍳 Mutfak
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍺 Bar
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            📊 Analitik
+          </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
               <Button onClick={() => {
@@ -464,7 +525,7 @@ function AdminTablesContent() {
                 + Yeni Masa Ekle
               </Button>
             </DialogTrigger>
-            <DialogContent>
+            <DialogContent style={{ maxWidth: '500px', width: '90vw' }}>
               <DialogHeader>
                 <DialogTitle>{editingTable ? 'Masa Düzenle' : 'Yeni Masa'}</DialogTitle>
                 <DialogDescription>Masa bilgilerini girin</DialogDescription>
@@ -567,7 +628,7 @@ function AdminTablesContent() {
                 </div>
               ) : (
                 <div className="text-center py-4">
-                  <div className="text-4xl mb-2">🪑</div>
+                  <div className="text-4xl mb-2">✓</div>
                   <p className="text-sm text-muted-foreground">Müsait</p>
                 </div>
               )}
@@ -679,9 +740,21 @@ function AdminTablesContent() {
                 <CardContent>
                   <div className="space-y-2 mb-4">
                     {order.items && order.items.map((item, index) => (
-                      <div key={index} className="flex justify-between text-sm">
-                        <span>{item.quantity}x {item.product_name}</span>
-                        <span>{(item.unit_price * item.quantity).toFixed(2)} ₺</span>
+                      <div key={index} className="flex justify-between items-center text-sm p-2 bg-muted rounded">
+                        <div className="flex items-center gap-2">
+                          <span className="font-medium">{item.quantity}x {item.product_name}</span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <span className="text-muted-foreground">{(item.unit_price * item.quantity).toFixed(2)} ₺</span>
+                          <Button
+                            variant="outline"
+                            size="sm"
+                            onClick={() => handleReduceOrderItem(order.id, item.product_id, item.quantity)}
+                            className="h-6 w-6 p-0"
+                          >
+                            -
+                          </Button>
+                        </div>
                       </div>
                     ))}
                   </div>

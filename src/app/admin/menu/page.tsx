@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
+import { useSearchParams, useRouter } from 'next/navigation';
 import Tesseract from 'tesseract.js';
 import { 
   getCategoriesByCafe, 
@@ -57,6 +57,7 @@ const DEFAULT_IMAGES = [
 
 function AdminMenuContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const cafeId = searchParams.get('cafe_id');
   const [categories, setCategories] = useState<CategoryAdminSelect[]>([]);
   const [products, setProducts] = useState<ProductAdminSelect[]>([]);
@@ -82,6 +83,7 @@ function AdminMenuContent() {
     price: 0,
     image_url: '',
     category_id: '',
+    department: 'kitchen',
     is_available: true,
     is_featured: false,
     sort_order: 0,
@@ -96,11 +98,14 @@ function AdminMenuContent() {
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<any>(null);
+  const [selectedCampaignProducts, setSelectedCampaignProducts] = useState<string[]>([]);
   const [campaignForm, setCampaignForm] = useState({
     title: '',
     description: '',
     image_url: '',
     icon: '🎉',
+    discount_percentage: 0,
+    discount_price: 0,
     is_active: true,
     sort_order: 0,
   });
@@ -151,15 +156,23 @@ function AdminMenuContent() {
         setCampaigns(campaigns.map(c => c.id === editingCampaign.id ? result.data : c));
         setCampaignDialogOpen(false);
         setEditingCampaign(null);
+        setSelectedCampaignProducts([]);
       } else {
         alert(result.error.message);
       }
     } else {
-      const result = await createCampaign({ cafeId, ...campaignForm });
+      const campaignProducts = selectedCampaignProducts.map(productId => ({
+        product_id: productId,
+        discount_percentage: campaignForm.discount_percentage,
+        discount_price: campaignForm.discount_price,
+      }));
+      
+      const result = await createCampaign({ cafeId, ...campaignForm, products: campaignProducts });
       if (result.ok) {
         setCampaigns([...campaigns, result.data]);
         setCampaignDialogOpen(false);
-        setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', is_active: true, sort_order: 0 });
+        setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_percentage: 0, discount_price: 0, is_active: true, sort_order: 0 });
+        setSelectedCampaignProducts([]);
       } else {
         alert(result.error.message);
       }
@@ -173,6 +186,8 @@ function AdminMenuContent() {
       description: campaign.description || '',
       image_url: campaign.image_url || '',
       icon: campaign.icon || '🎉',
+      discount_percentage: campaign.discount_percentage || 0,
+      discount_price: campaign.discount_price || 0,
       is_active: campaign.is_active,
       sort_order: campaign.sort_order || 0,
     });
@@ -316,7 +331,7 @@ function AdminMenuContent() {
     
     setProductDialogOpen(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0 });
+    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0 });
   };
 
   const editCategory = (category: CategoryAdminSelect) => {
@@ -340,6 +355,7 @@ function AdminMenuContent() {
       price: product.price,
       image_url: product.image_url || '',
       category_id: product.category_id || '',
+      department: (product as any).department || 'kitchen',
       is_available: product.is_available,
       is_featured: product.is_featured,
       sort_order: product.sort_order,
@@ -419,6 +435,68 @@ function AdminMenuContent() {
       };
       reader.readAsDataURL(file);
     }
+  };
+
+  const handleCreateFromOcr = async () => {
+    if (!cafeId || ocrResults.length === 0) {
+      alert('OCR sonuçları bulunamadı veya kafe bilgisi eksik');
+      return;
+    }
+
+    // Create a default category for OCR products
+    const categoryResult = await createCategoryForCafe(cafeId, {
+      name: 'Menü Ürünleri',
+      description: 'OCR ile eklenen ürünler',
+      icon: '📋',
+      color: '#3b82f6',
+      sort_order: categories.length,
+      is_active: true,
+    });
+
+    if (!categoryResult.ok) {
+      alert(`Kategori oluşturulamadı: ${categoryResult.error.message}`);
+      return;
+    }
+
+    const categoryId = categoryResult.data.id;
+
+    // Create products from OCR results
+    let successCount = 0;
+    for (const item of ocrResults) {
+      const productResult = await createProduct({
+        cafeId,
+        name: item.name,
+        description: item.description,
+        price: item.price,
+        image_url: selectedDefaultImage || null,
+        category_id: categoryId,
+        department: 'kitchen',
+        is_available: true,
+        is_featured: false,
+        sort_order: products.length + successCount,
+      });
+
+      if (productResult.ok) {
+        successCount++;
+      }
+    }
+
+    // Refresh products
+    const productsResult = await getProductsByCafeForAdmin(cafeId);
+    if (productsResult.ok) {
+      setProducts(productsResult.data);
+    }
+
+    // Refresh categories
+    const categoriesResult = await getCategoriesByCafe(cafeId);
+    if (categoriesResult.ok) {
+      setCategories(categoriesResult.data);
+    }
+
+    alert(`${successCount}/${ocrResults.length} ürün başarıyla eklendi!`);
+    setOcrResults([]);
+    setOcrImage(null);
+    setSelectedDefaultImage(null);
   };
 
   const handleFileUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -530,12 +608,49 @@ function AdminMenuContent() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => window.location.href = '/admin/login'}
+            onClick={() => window.history.back()}
             className="h-10 w-10"
           >
             ←
           </Button>
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
+        </div>
+        <div className="flex gap-2 flex-wrap">
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            📋 Siparişler
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🪑 Masalar
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍳 Mutfak
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍺 Bar
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            📊 Analitik
+          </Button>
         </div>
         <div className="flex gap-2">
           <Button
@@ -581,7 +696,7 @@ function AdminMenuContent() {
                   + Yeni Kategori Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px' }}>
+              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', maxWidth: '500px', width: '90vw' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingCategory ? 'Kategori Düzenle' : 'Yeni Kategori'}</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Kategori bilgilerini girin</DialogDescription>
@@ -746,7 +861,7 @@ function AdminMenuContent() {
               <DialogTrigger asChild>
                 <Button onClick={() => {
                   setEditingProduct(null);
-                  setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0 });
+                  setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0 });
                 }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
                   + Yeni Ürün Oluştur
                 </Button>
@@ -958,7 +1073,7 @@ function AdminMenuContent() {
                                 <span>{product.price} ₺</span>
                               </div>
                             ))}
-                            <Button onClick={addOcrProducts} className="mt-4 w-full">
+                            <Button onClick={handleCreateFromOcr} className="mt-4 w-full">
                               Onayla ve Ekle ({ocrResults.length} ürün)
                             </Button>
                           </div>
@@ -1010,6 +1125,17 @@ function AdminMenuContent() {
                           ))}
                         </select>
                       </div>
+                    </div>
+                    <div>
+                      <Label>Departman</Label>
+                      <select
+                        value={productForm.department || 'kitchen'}
+                        onChange={(e) => setProductForm({ ...productForm, department: e.target.value })}
+                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      >
+                        <option value="kitchen">Mutfak</option>
+                        <option value="bar">Bar</option>
+                      </select>
                     </div>
                     <div>
                       <Label>Resim URL</Label>
@@ -1152,12 +1278,12 @@ function AdminMenuContent() {
               <DialogTrigger asChild>
                 <Button onClick={() => {
                   setEditingCampaign(null);
-                  setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', is_active: true, sort_order: 0 });
+                  setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_percentage: 0, discount_price: 0, is_active: true, sort_order: 0 });
                 }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
                   + Yeni Kampanya Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px' }}>
+              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', maxWidth: '500px', width: '90vw' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingCampaign ? 'Kampanya Düzenle' : 'Yeni Kampanya'}</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Kampanya bilgilerini girin</DialogDescription>
@@ -1215,6 +1341,53 @@ function AdminMenuContent() {
                         style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
                       />
                     </div>
+                    <div>
+                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirim (%)</label>
+                      <Input
+                        type="number"
+                        step="0.01"
+                        value={campaignForm.discount_percentage}
+                        onChange={(e) => setCampaignForm({ ...campaignForm, discount_percentage: parseFloat(e.target.value) })}
+                        placeholder="Örn: 20"
+                        style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirimli Fiyat (₺)</label>
+                    <Input
+                      type="number"
+                      step="0.01"
+                      value={campaignForm.discount_price}
+                      onChange={(e) => setCampaignForm({ ...campaignForm, discount_price: parseFloat(e.target.value) })}
+                      placeholder="Örn: 50"
+                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
+                    />
+                  </div>
+                  <div>
+                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Ürün Seçimi</label>
+                    <div className="border rounded-lg p-4 max-h-48 overflow-y-auto" style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db' }}>
+                      {products.map((product) => (
+                        <div key={product.id} className="flex items-center gap-2 py-2">
+                          <input
+                            type="checkbox"
+                            id={`product-${product.id}`}
+                            checked={selectedCampaignProducts.includes(product.id)}
+                            onChange={(e) => {
+                              if (e.target.checked) {
+                                setSelectedCampaignProducts([...selectedCampaignProducts, product.id]);
+                              } else {
+                                setSelectedCampaignProducts(selectedCampaignProducts.filter(id => id !== product.id));
+                              }
+                            }}
+                          />
+                          <label htmlFor={`product-${product.id}`} className="text-sm cursor-pointer">
+                            {product.name} - {product.price.toFixed(2)} ₺
+                          </label>
+                        </div>
+                      ))}
+                    </div>
+                    <p className="text-xs text-muted-foreground mt-1">Seçilen ürünler: {selectedCampaignProducts.length}</p>
                   </div>
                   <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
                     <div>

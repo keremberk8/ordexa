@@ -1,0 +1,360 @@
+'use client';
+
+import React, { useEffect, useState, Suspense } from 'react';
+import { useSearchParams } from 'next/navigation';
+import { getProductsByCafeForAdmin } from '@/lib/db/services/productService';
+import { getOrdersByCafe } from '@/lib/db/services/orderService';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+
+export const dynamic = 'force-dynamic';
+
+interface ProductSales {
+  productId: string;
+  productName: string;
+  totalQuantity: number;
+  totalAmount: number;
+  department: string;
+  stockQuantity: number;
+  minStockThreshold: number;
+}
+
+interface AnalyticsData {
+  topSelling: ProductSales[];
+  leastSelling: ProductSales[];
+  lowStock: ProductSales[];
+  recommendations: ProductSales[];
+}
+
+function AnalyticsContent() {
+  const searchParams = useSearchParams();
+  const cafeId = searchParams.get('cafe_id');
+  
+  const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    async function fetchData() {
+      if (!cafeId) {
+        setLoading(false);
+        setError("Kafe bilgisi bulunamadı");
+        return;
+      }
+
+      setLoading(true);
+      
+      try {
+        const [productsResult, ordersResult] = await Promise.all([
+          getProductsByCafeForAdmin(cafeId),
+          getOrdersByCafe(cafeId),
+        ]);
+        
+        if (!productsResult.ok) {
+          throw new Error(productsResult.error.message);
+        }
+        
+        if (!ordersResult.ok) {
+          throw new Error(ordersResult.error.message);
+        }
+
+        const products = productsResult.data;
+        const orders = ordersResult.data.filter(order => 
+          order.status === 'completed' || order.status === 'cancelled'
+        );
+
+        // Calculate product sales
+        const productSalesMap = new Map<string, ProductSales>();
+        
+        products.forEach(product => {
+          productSalesMap.set(product.id, {
+            productId: product.id,
+            productName: product.name,
+            totalQuantity: 0,
+            totalAmount: 0,
+            department: (product as any).department || 'kitchen',
+            stockQuantity: (product as any).stock_quantity || 0,
+            minStockThreshold: (product as any).min_stock_threshold || 10,
+          });
+        });
+
+        orders.forEach(order => {
+          if (order.items) {
+            order.items.forEach((item: any) => {
+              const existing = productSalesMap.get(item.product_id);
+              if (existing) {
+                existing.totalQuantity += item.quantity;
+                existing.totalAmount += item.total_price;
+              }
+            });
+          }
+        });
+
+        const allSales = Array.from(productSalesMap.values());
+
+        // Sort by quantity
+        const sortedByQuantity = [...allSales].sort((a, b) => b.totalQuantity - a.totalQuantity);
+        
+        // Top 10 selling
+        const topSelling = sortedByQuantity.slice(0, 10);
+        
+        // Bottom 10 selling (with at least 1 sale)
+        const leastSelling = sortedByQuantity
+          .filter(p => p.totalQuantity > 0)
+          .reverse()
+          .slice(0, 10);
+        
+        // Low stock
+        const lowStock = allSales.filter(p => p.stockQuantity <= p.minStockThreshold);
+        
+        // Recommendations (high selling but low stock)
+        const recommendations = allSales.filter(p => 
+          p.totalQuantity > 0 && p.stockQuantity <= p.minStockThreshold * 2
+        ).sort((a, b) => b.totalQuantity - a.totalQuantity).slice(0, 10);
+
+        setAnalytics({
+          topSelling,
+          leastSelling,
+          lowStock,
+          recommendations,
+        });
+      } catch (err) {
+        setError(err instanceof Error ? err.message : 'Bir hata oluştu');
+      }
+      
+      setLoading(false);
+    }
+
+    fetchData();
+  }, [cafeId]);
+
+  if (loading) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+          {[1, 2, 3, 4].map((i) => (
+            <Card key={i}>
+              <Skeleton className="h-48" />
+            </Card>
+          ))}
+        </div>
+      </div>
+    );
+  }
+
+  if (error) {
+    return (
+      <div className="container mx-auto px-4 py-8">
+        <Card className="border-destructive">
+          <CardContent className="pt-6">
+            <p className="text-destructive">{error}</p>
+          </CardContent>
+        </Card>
+      </div>
+    );
+  }
+
+  return (
+    <div className="container mx-auto px-4 py-8">
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
+        <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        {/* En Çok Satan Ürünler */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              🔥 En Çok Satan Ürünler
+            </CardTitle>
+            <CardDescription>Toplam satış adetine göre sıralama</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Adet</TableHead>
+                  <TableHead>Tutar</TableHead>
+                  <TableHead>Departman</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analytics?.topSelling.map((product, index) => (
+                  <TableRow key={product.productId}>
+                    <TableCell className="font-medium">
+                      <div className="flex items-center gap-2">
+                        <Badge variant="outline">#{index + 1}</Badge>
+                        {product.productName}
+                      </div>
+                    </TableCell>
+                    <TableCell>{product.totalQuantity}</TableCell>
+                    <TableCell className="text-green-600 font-semibold">
+                      {product.totalAmount.toFixed(2)} ₺
+                    </TableCell>
+                    <TableCell>
+                      <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
+                        {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* En Az Satan Ürünler */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              📉 En Az Satan Ürünler
+            </CardTitle>
+            <CardDescription>Satış performansı düşük ürünler</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Adet</TableHead>
+                  <TableHead>Tutar</TableHead>
+                  <TableHead>Departman</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analytics?.leastSelling.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      Veri bulunamadı
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  analytics?.leastSelling.map((product, index) => (
+                    <TableRow key={product.productId}>
+                      <TableCell className="font-medium">{product.productName}</TableCell>
+                      <TableCell>{product.totalQuantity}</TableCell>
+                      <TableCell className="text-muted-foreground">
+                        {product.totalAmount.toFixed(2)} ₺
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
+                          {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* Düşük Stok */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              ⚠️ Düşük Stok
+            </CardTitle>
+            <CardDescription>Stok seviyesi kritik olan ürünler</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Mevcut Stok</TableHead>
+                  <TableHead>Min. Stok</TableHead>
+                  <TableHead>Durum</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analytics?.lowStock.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      Stok seviyesi normal
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  analytics?.lowStock.map((product) => (
+                    <TableRow key={product.productId}>
+                      <TableCell className="font-medium">{product.productName}</TableCell>
+                      <TableCell className={product.stockQuantity === 0 ? 'text-red-600 font-bold' : 'text-orange-600'}>
+                        {product.stockQuantity}
+                      </TableCell>
+                      <TableCell>{product.minStockThreshold}</TableCell>
+                      <TableCell>
+                        <Badge variant={product.stockQuantity === 0 ? 'destructive' : 'default'}>
+                          {product.stockQuantity === 0 ? 'Tükendi' : 'Düşük'}
+                        </Badge>
+                      </TableCell>
+                    </TableRow>
+                  ))
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
+        {/* Öneriler */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              💡 Stok Önerileri
+            </CardTitle>
+            <CardDescription>Yeniden sipariş için önerilen ürünler</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Satış Adedi</TableHead>
+                  <TableHead>Mevcut Stok</TableHead>
+                  <TableHead>Öneri</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analytics?.recommendations.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">
+                      Öneri bulunmuyor
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  analytics?.recommendations.map((product) => {
+                    const suggestedOrder = Math.max(product.totalQuantity * 2, product.minStockThreshold * 3);
+                    return (
+                      <TableRow key={product.productId}>
+                        <TableCell className="font-medium">{product.productName}</TableCell>
+                        <TableCell>{product.totalQuantity}</TableCell>
+                        <TableCell className="text-orange-600">{product.stockQuantity}</TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-blue-50">
+                            {suggestedOrder} adet sipariş et
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    );
+                  })
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}
+
+export default function AnalyticsPage() {
+  return (
+    <Suspense fallback={<div className="container mx-auto px-4 py-8"><Skeleton className="h-96" /></div>}>
+      <AnalyticsContent />
+    </Suspense>
+  );
+}

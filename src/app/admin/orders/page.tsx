@@ -480,7 +480,7 @@ function AdminOrdersContent() {
           <Button
             variant="ghost"
             size="icon"
-            onClick={() => router.push('/admin/login')}
+            onClick={() => window.history.back()}
             className="h-10 w-10"
           >
             ←
@@ -490,7 +490,7 @@ function AdminOrdersContent() {
             <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
           </div>
         </div>
-        <div className="flex gap-2">
+        <div className="flex gap-2 flex-wrap">
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
@@ -504,6 +504,27 @@ function AdminOrdersContent() {
             className="gap-2"
           >
             🍽️ Menü Yönetimi
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍳 Mutfak
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            🍺 Bar
+          </Button>
+          <Button
+            variant="outline"
+            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+            className="gap-2"
+          >
+            📊 Analitik
           </Button>
         </div>
       </div>

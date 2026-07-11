@@ -304,6 +304,7 @@ export async function updateTableForCafe(cafeId: string, tableId: string, input:
     capacity: z.number().int().min(1).optional(),
     is_active: z.boolean().optional(),
     location: z.string().max(50).optional(),
+    is_occupied: z.boolean().optional(),
   }).safeParse(input);
   
   if (!inputValidation.success) {

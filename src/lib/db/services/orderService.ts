@@ -47,6 +47,7 @@ export type OrderAdminSelect = Pick<
   | 'payment_method'
   | 'payment_status'
   | 'is_takeaway'
+  | 'table_id'
   | 'deleted_at'
   | 'created_at'
   | 'updated_at'
@@ -64,7 +65,7 @@ export type OrderItemInsert = Pick<
 // Order item display type
 export type OrderItemDisplay = Pick<
   OrderItemRow,
-  'id' | 'quantity' | 'unit_price' | 'total_price'
+  'id' | 'quantity' | 'unit_price' | 'total_price' | 'product_id'
 > & {
   product_name: string;
 };
@@ -337,7 +338,7 @@ export async function getOrderByIdForCafe(cafeId: string, orderId: string): Prom
       return { ok: false, error: serviceError };
     }
 
-    return { ok: true, data: data as OrderAdminSelect };
+    return { ok: true, data: data as unknown as OrderAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'UNKNOWN_ERROR',
@@ -899,6 +900,20 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       return { ok: false, error: serviceError };
     }
 
+    // Fetch product departments for order items
+    const productIds = input.items.map(item => item.product_id);
+    const { data: products } = await supabase
+      .from('products')
+      .select('id, department')
+      .in('id', productIds);
+
+    const productDepartmentMap = new Map<string, string>();
+    if (products && !('error' in products)) {
+      products.forEach((product: any) => {
+        productDepartmentMap.set(product.id, product.department || 'kitchen');
+      });
+    }
+
     // Create order items
     const orderItems: Database['public']['Tables']['order_items']['Insert'][] = input.items.map((item) => ({
       cafe_id: input.cafeId,
@@ -910,6 +925,8 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       options: (item.options || {}) as Database['public']['Tables']['order_items']['Insert']['options'],
       special_instructions: item.special_instructions,
       status: ORDER_STATUSES.PENDING,
+      // @ts-ignore - product_department field exists in DB but not in types yet
+      product_department: productDepartmentMap.get(item.product_id) || 'kitchen',
     }));
 
     const { error: itemsError } = await supabase
@@ -929,6 +946,79 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
     }
 
     return { ok: true, data: orderData as OrderPublicSelect };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Update order item quantity
+ */
+export async function updateOrderItemQuantity(orderId: string, productId: string, newQuantity: number): Promise<ServiceResult<void>> {
+  try {
+    const supabase = createClient();
+
+    if (newQuantity <= 0) {
+      // Remove the item completely
+      const { error } = await supabase
+        .from('order_items')
+        .delete()
+        .eq('order_id', orderId)
+        .eq('product_id', productId);
+
+      if (error) {
+        const serviceError: ServiceError = {
+          code: 'DATABASE_ERROR',
+          message: 'Failed to remove order item',
+          details: error.message,
+        };
+        return { ok: false, error: serviceError };
+      }
+    } else {
+      // Update quantity
+      const { data: itemData, error: itemError } = await supabase
+        .from('order_items')
+        .select('unit_price')
+        .eq('order_id', orderId)
+        .eq('product_id', productId)
+        .single();
+
+      if (itemError) {
+        const serviceError: ServiceError = {
+          code: 'DATABASE_ERROR',
+          message: 'Failed to fetch order item',
+          details: itemError.message,
+        };
+        return { ok: false, error: serviceError };
+      }
+
+      const newTotalPrice = itemData.unit_price * newQuantity;
+
+      const { error: updateError } = await supabase
+        .from('order_items')
+        .update({
+          quantity: newQuantity,
+          total_price: newTotalPrice,
+        })
+        .eq('order_id', orderId)
+        .eq('product_id', productId);
+
+      if (updateError) {
+        const serviceError: ServiceError = {
+          code: 'DATABASE_ERROR',
+          message: 'Failed to update order item',
+          details: updateError.message,
+        };
+        return { ok: false, error: serviceError };
+      }
+    }
+
+    return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'UNKNOWN_ERROR',

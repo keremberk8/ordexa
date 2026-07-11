@@ -31,6 +31,7 @@ export interface CreateProductInput {
   price: number;
   image_url?: string | null;
   category_id?: string | null;
+  department?: string;
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
@@ -43,6 +44,7 @@ export interface UpdateProductInput {
   price?: number;
   image_url?: string | null;
   category_id?: string | null;
+  department?: string;
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
@@ -233,6 +235,7 @@ export async function createProduct(input: CreateProductInput): Promise<ServiceR
         price: input.price,
         image_url: input.image_url,
         category_id: input.category_id,
+        department: input.department || 'kitchen',
         is_available: input.is_available ?? true,
         is_featured: input.is_featured ?? false,
         sort_order: input.sort_order ?? 0,
