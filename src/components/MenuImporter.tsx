@@ -22,6 +22,7 @@ interface ParsedProduct {
   kategori: string;
   urun: string;
   fiyat: number;
+  stock: number;
   departman: 'kitchen' | 'bar';
 }
 
@@ -61,7 +62,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
         if (row.length >= 2) {
           const productName = row[0]?.toString() || '';
           const price = parseFloat(row[1]?.toString()) || 0;
-          const category = row[2]?.toString() || 'Genel';
+          const category = row[2]?.toString() || predictCategory(productName);
           const department = row[3]?.toString()?.toLowerCase() === 'bar' ? 'bar' : 'kitchen';
 
           if (productName && price > 0) {
@@ -70,6 +71,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
               kategori: category,
               urun: productName,
               fiyat: price,
+              stock: 0,
               departman: department,
             });
           }
@@ -105,13 +107,17 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       const result = await response.json();
 
       if (result.success) {
-        const products: ParsedProduct[] = result.data.map((item: any, index: number) => ({
-          id: `temp-${index}`,
-          kategori: item.kategori || 'Genel',
-          urun: item.urun,
-          fiyat: item.fiyat,
-          departman: 'kitchen', // AI will determine this in production
-        }));
+        const products: ParsedProduct[] = result.data.map((item: any, index: number) => {
+          const category = item.kategori || predictCategory(item.urun);
+          return {
+            id: `temp-${index}`,
+            kategori: category,
+            urun: item.urun,
+            fiyat: item.fiyat,
+            stock: 0,
+            departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
+          };
+        });
 
         setParsedProducts(products);
         setShowConfirmation(true);
@@ -124,6 +130,47 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     } finally {
       setIsProcessing(false);
     }
+  };
+
+  const predictCategory = (productName: string): string => {
+    const lowerName = productName.toLowerCase();
+    
+    // Coffee category
+    if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso') || 
+        lowerName.includes('americano') || lowerName.includes('cappuccino') || lowerName.includes('mocha') ||
+        lowerName.includes('filtre') || lowerName.includes('türk')) {
+      return 'Kahveler';
+    }
+    
+    // Tea category
+    if (lowerName.includes('çay') || lowerName.includes('adaçayı') || lowerName.includes('ihlamur') ||
+        lowerName.includes('green tea') || lowerName.includes('matcha') || lowerName.includes('chai')) {
+      return 'Çaylar';
+    }
+    
+    // Dessert category
+    if (lowerName.includes('trileçe') || lowerName.includes('cedric') || lowerName.includes('magnolia') ||
+        lowerName.includes('waffle') || lowerName.includes('tatlı') || lowerName.includes('pasta') ||
+        lowerName.includes('cheesecake') || lowerName.includes('tiramisu') || lowerName.includes('brownie') ||
+        lowerName.includes('pancake') || lowerName.includes('crepe')) {
+      return 'Tatlılar';
+    }
+    
+    // Drinks category
+    if (lowerName.includes('içecek') || lowerName.includes('su') || lowerName.includes('kola') ||
+        lowerName.includes('fanta') || lowerName.includes('sprite') || lowerName.includes('gazoz') ||
+        lowerName.includes('meyve suyu') || lowerName.includes('limonata') || lowerName.includes('ayran')) {
+      return 'İçecekler';
+    }
+    
+    // Food category
+    if (lowerName.includes('yemek') || lowerName.includes('tost') || lowerName.includes('sandviç') ||
+        lowerName.includes('burger') || lowerName.includes('pizza') || lowerName.includes('makarna') ||
+        lowerName.includes('salata') || lowerName.includes('hamburger') || lowerName.includes('tavuk')) {
+      return 'Ana Yemekler';
+    }
+    
+    return 'Diğer';
   };
 
   const handleTextParse = () => {
@@ -141,26 +188,15 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
         const productName = line.replace(/\d+\.?\d*\s*(?:TL|₺)?$/, '').trim();
 
         if (productName && price > 0) {
-          // Simple category detection based on product name
-          let category = 'Genel';
-          const lowerName = productName.toLowerCase();
-
-          if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso')) {
-            category = 'Kahveler';
-          } else if (lowerName.includes('tatlı') || lowerName.includes('pasta') || lowerName.includes('cheesecake')) {
-            category = 'Tatlılar';
-          } else if (lowerName.includes('içecek') || lowerName.includes('su') || lowerName.includes('kola')) {
-            category = 'İçecekler';
-          } else if (lowerName.includes('yemek') || lowerName.includes('tost') || lowerName.includes('sandviç')) {
-            category = 'Ana Yemekler';
-          }
-
+          const category = predictCategory(productName);
+          
           products.push({
             id: `temp-${index}`,
             kategori: category,
             urun: productName,
             fiyat: price,
-            departman: 'kitchen',
+            stock: 0,
+            departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
           });
         }
       });
@@ -232,8 +268,8 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white">
-          📊 Akıllı Menü Yükleme
+        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white text-lg px-6 py-3 shadow-lg">
+          🪄 Akıllı Menü Sihirbazı
         </Button>
       </DialogTrigger>
       <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
@@ -385,6 +421,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                       <TableHead>Kategori</TableHead>
                       <TableHead>Ürün Adı</TableHead>
                       <TableHead>Fiyat (₺)</TableHead>
+                      <TableHead>Stok</TableHead>
                       <TableHead>Departman</TableHead>
                       <TableHead className="w-20">İşlem</TableHead>
                     </TableRow>
@@ -412,6 +449,15 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                             value={product.fiyat}
                             onChange={(e) => handleProductUpdate(product.id, 'fiyat', parseFloat(e.target.value))}
                             className="h-8 w-24"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            value={product.stock}
+                            onChange={(e) => handleProductUpdate(product.id, 'stock', parseInt(e.target.value) || 0)}
+                            className="h-8 w-20"
+                            placeholder="0"
                           />
                         </TableCell>
                         <TableCell>

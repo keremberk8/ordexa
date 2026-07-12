@@ -15,12 +15,6 @@ export function middleware(request: NextRequest) {
     }
   }
   
-  // Redirect root to admin login
-  if (pathname === '/') {
-    url.pathname = '/admin/login';
-    return NextResponse.redirect(url);
-  }
-  
   // All other pages (including customer pages like /[cafe-slug]/[table-number]) - no auth required
   return NextResponse.next();
 }

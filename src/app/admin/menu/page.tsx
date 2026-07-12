@@ -777,7 +777,7 @@ function AdminMenuContent() {
             <div className="text-6xl mb-4">⚠️</div>
             <h3 className="text-xl font-semibold mb-2">Kafe Bilgisi Bulunamadı</h3>
             <p className="text-muted-foreground mb-4">Lütfen kafe slug ile giriş yapın veya super admin panelinden kafe seçin.</p>
-            <Button onClick={() => window.location.href = '/admin/login'}>
+            <Button onClick={() => window.location.href = '/admin/login'} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
               Giriş Sayfasına Dön
             </Button>
           </CardContent>
@@ -806,17 +806,17 @@ function AdminMenuContent() {
             variant="ghost"
             size="icon"
             onClick={() => window.history.back()}
-            className="h-10 w-10"
+            className="h-10 w-10 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             ←
           </Button>
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {cafeId && <MenuImporter cafeId={cafeId} onImportComplete={() => {
+          {cafeId ? <MenuImporter cafeId={cafeId} onImportComplete={() => {
             // Refresh products after import
             fetchData();
-          }} />}
+          }} /> : <div className="text-sm text-muted-foreground px-4 py-2 bg-stone-100 rounded-lg">Kafe seçilmedi</div>}
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
@@ -1043,7 +1043,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => editCategory(category)} style={{ color: '#3b82f6' }}>
+                          <Button variant="ghost" size="sm" onClick={() => editCategory(category)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                             Düzenle
                           </Button>
                         </TableCell>
@@ -1195,7 +1195,7 @@ function AdminMenuContent() {
                             Desteklenen ayırıcılar: -, |, ;, virgül. Fiyat formatları: 150 TL, 150₺, 150.00, 150,00
                           </p>
                         </div>
-                        <Button onClick={parseBulkText} variant="outline">
+                        <Button onClick={parseBulkText} variant="outline" className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                           Yazıyı Analiz Et
                         </Button>
                         {parsedProducts.length > 0 && (
@@ -1422,7 +1422,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => editProduct(product)} style={{ color: '#3b82f6' }}>
+                          <Button variant="ghost" size="sm" onClick={() => editProduct(product)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                             Düzenle
                           </Button>
                         </TableCell>
@@ -1605,10 +1605,10 @@ function AdminMenuContent() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => handleEditCampaign(campaign)} style={{ color: '#3b82f6' }}>
+                            <Button variant="ghost" size="sm" onClick={() => handleEditCampaign(campaign)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                               Düzenle
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDeleteCampaign(campaign.id)} style={{ color: '#ef4444' }}>
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteCampaign(campaign.id)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                               Sil
                             </Button>
                           </div>
@@ -1785,7 +1785,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => handleDeleteCoupon(coupon.id)} style={{ color: '#ef4444' }}>
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteCoupon(coupon.id)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
                             Sil
                           </Button>
                         </TableCell>
