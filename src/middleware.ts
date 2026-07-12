@@ -5,17 +5,25 @@ export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   const pathname = request.nextUrl.pathname;
   
-  // Admin pages (auth required)
+  // 1. EĞER BİR MÜŞTERİ QR LİNKİYSE (/[cafe-slug]/[table-number]) ASLA VE ASLA AUTH KONTROLÜ YAPMA
+  const pathParts = pathname.split('/').filter(Boolean);
+  
+  // Eğer url iki parçadan oluşuyorsa (Örn: /piccolo-mondo/masa-4) ve ilk parça admin/login değilse direkt geçsin
+  if (pathParts.length === 2 && pathParts[0] !== 'admin' && pathParts[0] !== 'login') {
+    return NextResponse.next();
+  }
+
+  // 2. Sadece ve sadece admin sayfalarında auth kontrolü yap
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-    // Check for auth cookie or session
     const authCookie = request.cookies.get('auth-token');
+    
     if (!authCookie) {
+      // Eğer kullanıcı giriş yapmadıysa, güvenli rotayı admin/login yap ve yönlendir
       url.pathname = '/admin/login';
       return NextResponse.redirect(url);
     }
   }
   
-  // All other pages (including customer pages like /[cafe-slug]/[table-number]) - no auth required
   return NextResponse.next();
 }
 

@@ -813,42 +813,38 @@ function AdminMenuContent() {
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
         </div>
         <div className="flex gap-2 flex-wrap">
-          {cafeId ? <MenuImporter cafeId={cafeId} onImportComplete={() => {
-            // Refresh products after import
-            fetchData();
-          }} /> : <div className="text-sm text-muted-foreground px-4 py-2 bg-stone-100 rounded-lg">Kafe seçilmedi</div>}
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
-            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
+            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
           >
             📋 Siparişler
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
-            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
+            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
           >
             🪑 Masalar
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
+            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
           >
             🍳 Mutfak
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
+            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
           >
             🍺 Bar
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
+            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
           >
             📊 Analitik
           </Button>
@@ -857,28 +853,28 @@ function AdminMenuContent() {
           <Button
             variant={activeTab === 'categories' ? 'default' : 'outline'}
             onClick={() => setActiveTab('categories')}
-            className={activeTab === 'categories' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
+            className={activeTab === 'categories' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
           >
             Kategoriler
           </Button>
           <Button
             variant={activeTab === 'products' ? 'default' : 'outline'}
             onClick={() => setActiveTab('products')}
-            className={activeTab === 'products' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
+            className={activeTab === 'products' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
           >
             Ürünler
           </Button>
           <Button
             variant={activeTab === 'campaigns' ? 'default' : 'outline'}
             onClick={() => setActiveTab('campaigns')}
-            className={activeTab === 'campaigns' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
+            className={activeTab === 'campaigns' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
           >
             Kampanyalar
           </Button>
           <Button
             variant={activeTab === 'coupons' ? 'default' : 'outline'}
             onClick={() => setActiveTab('coupons')}
-            className={activeTab === 'coupons' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
+            className={activeTab === 'coupons' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
           >
             Kuponlar
           </Button>
@@ -1057,7 +1053,11 @@ function AdminMenuContent() {
         </div>
       ) : activeTab === 'products' ? (
         <div className="space-y-6">
-          <div className="flex justify-end" style={{ marginBottom: '16px' }}>
+          <div className="flex justify-end gap-2" style={{ marginBottom: '16px' }}>
+            {cafeId ? <MenuImporter cafeId={cafeId} onImportComplete={() => {
+              // Refresh products after import
+              fetchData();
+            }} /> : <div className="text-sm text-muted-foreground px-4 py-2 bg-stone-100 rounded-lg">Kafe seçilmedi</div>}
             <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
               <DialogTrigger asChild>
                 <Button onClick={() => {
