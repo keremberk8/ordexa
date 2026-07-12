@@ -4,14 +4,22 @@ import { Sidebar } from "@/components/Sidebar"
 import { useSearchParams } from "next/navigation"
 import { Suspense, useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
+import { usePathname } from "next/navigation"
 
 function AdminContent({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams()
   const cafeId = searchParams.get('cafe_id')
   const router = useRouter()
+  const pathname = usePathname()
   const [isAuthenticated, setIsAuthenticated] = useState(false)
   
   useEffect(() => {
+    // Skip auth check for login page
+    if (pathname === '/admin/login') {
+      setIsAuthenticated(true)
+      return
+    }
+    
     // Check for auth cookie
     const authCookie = document.cookie.includes('auth-token')
     if (!authCookie) {
@@ -19,10 +27,15 @@ function AdminContent({ children }: { children: React.ReactNode }) {
     } else {
       setIsAuthenticated(true)
     }
-  }, [router])
+  }, [router, pathname])
   
   if (!isAuthenticated) {
     return <div className="min-h-screen bg-background flex items-center justify-center">Yükleniyor...</div>
+  }
+  
+  // Don't show sidebar on login page
+  if (pathname === '/admin/login') {
+    return <>{children}</>
   }
   
   return (
