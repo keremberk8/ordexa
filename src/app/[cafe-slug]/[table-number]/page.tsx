@@ -56,7 +56,7 @@ function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, o
             onClick={() => onAddToCart(product)}
             disabled={!product.is_available}
             size="lg"
-            className="bg-primary hover:bg-primary/90 rounded-button"
+            className="bg-primary hover:bg-primary/90 text-white rounded-button"
           >
             + Sepete Ekle
           </Button>
@@ -413,10 +413,10 @@ function CafeMenuContent() {
                 <>
                   <button
                     onClick={() => { setSelectedCategoryId(null); setFilterType('all'); }}
-                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       selectedCategoryId === null && filterType === 'all'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-card text-foreground hover:bg-card/80'
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
                   >
                     <span className="text-xl">🍽️</span>
@@ -424,10 +424,10 @@ function CafeMenuContent() {
                   </button>
                   <button
                     onClick={() => { setSelectedCategoryId(null); setFilterType('featured'); }}
-                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       filterType === 'featured'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-card text-foreground hover:bg-card/80'
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
                   >
                     <span className="text-xl">⭐</span>
@@ -435,10 +435,10 @@ function CafeMenuContent() {
                   </button>
                   <button
                     onClick={() => { setSelectedCategoryId(null); setFilterType('today'); }}
-                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       filterType === 'today'
-                        ? 'bg-primary text-primary-foreground'
-                        : 'bg-card text-foreground hover:bg-card/80'
+                        ? 'bg-primary text-white border-primary'
+                        : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
                   >
                     <span className="text-xl">📅</span>
@@ -448,12 +448,12 @@ function CafeMenuContent() {
                     <button
                       key={category.id}
                       onClick={() => { setSelectedCategoryId(category.id); setFilterType('all'); }}
-                      className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                      className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                         selectedCategoryId === category.id && filterType === 'all'
-                          ? 'bg-primary text-primary-foreground'
-                          : 'bg-card text-foreground hover:bg-card/80'
+                          ? 'bg-primary text-white border-primary'
+                          : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                       }`}
-                      style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined } : {}}
+                      style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined, color: 'white' } : {}}
                     >
                       <span className="text-xl">{category.icon || '📂'}</span>
                       <span className="font-medium">{category.name}</span>
@@ -531,7 +531,7 @@ function CafeMenuContent() {
                         onClick={() => handleAddToCart(product)}
                         disabled={!product.is_available}
                         size="lg"
-                        className="bg-primary hover:bg-primary/90 rounded-button"
+                        className="bg-primary hover:bg-primary/90 text-white rounded-button"
                       >
                         + Sepete Ekle
                       </Button>
@@ -615,7 +615,7 @@ function CafeMenuContent() {
                           size="icon"
                           onClick={() => updateQuantity(item.id, Math.max(0, item.quantity - 1))}
                           disabled={item.quantity <= 1}
-                          className="rounded-button"
+                          className="rounded-button border-stone-300 text-stone-700 hover:bg-stone-100"
                         >
                           -
                         </Button>
@@ -624,7 +624,7 @@ function CafeMenuContent() {
                           variant="outline"
                           size="icon"
                           onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                          className="rounded-button"
+                          className="rounded-button border-stone-300 text-stone-700 hover:bg-stone-100"
                         >
                           +
                         </Button>
@@ -635,7 +635,7 @@ function CafeMenuContent() {
                           variant="ghost"
                           size="sm"
                           onClick={() => removeFromCart(item.id)}
-                          className="text-destructive hover:text-destructive"
+                          className="text-destructive hover:bg-destructive/10"
                         >
                           Sil
                         </Button>
@@ -671,7 +671,7 @@ function CafeMenuContent() {
                         <Button
                           variant="outline"
                           onClick={handleRemoveCoupon}
-                          className="text-destructive rounded-button"
+                          className="text-destructive border-destructive hover:bg-destructive/10 rounded-button"
                         >
                           Kaldır
                         </Button>
@@ -679,7 +679,7 @@ function CafeMenuContent() {
                         <Button
                           variant="outline"
                           onClick={handleApplyCoupon}
-                          className="rounded-button"
+                          className="border-stone-300 text-stone-700 hover:bg-stone-100 rounded-button"
                         >
                           Uygula
                         </Button>
@@ -714,7 +714,7 @@ function CafeMenuContent() {
                   <Button
                     onClick={handleCheckout}
                     disabled={isSubmitting}
-                    className="bg-primary hover:bg-primary/90 rounded-button w-full"
+                    className="bg-primary hover:bg-primary/90 text-white rounded-button w-full"
                     size="lg"
                   >
                     {isSubmitting ? 'İşleniyor...' : 'Siparişi Tamamla'}

@@ -91,9 +91,9 @@ function AdminMenuContent() {
   });
 
   const [bulkText, setBulkText] = useState('');
-  const [parsedProducts, setParsedProducts] = useState<Array<{ name: string; price: number; description: string }>>([]);
+  const [parsedProducts, setParsedProducts] = useState<Array<{ name: string; price: number; description: string; category: string }>>([]);
   const [ocrImage, setOcrImage] = useState<string | null>(null);
-  const [ocrResults, setOcrResults] = useState<Array<{ name: string; price: number; description: string }>>([]);
+  const [ocrResults, setOcrResults] = useState<Array<{ name: string; price: number; description: string; category: string }>>([]);
   const [selectedDefaultImage, setSelectedDefaultImage] = useState<string | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
   const [campaigns, setCampaigns] = useState<any[]>([]);
@@ -434,12 +434,46 @@ function AdminMenuContent() {
         // Clean up description - remove currency symbols and numbers
         description = description.replace(/TL|₺|\$|€|£/gi, '').trim();
 
+        // Auto-detect category based on product name
+        let category = 'Diğer';
+        const nameLower = name.toLowerCase();
+        
+        if (nameLower.includes('kahve') || nameLower.includes('latte') || nameLower.includes('espresso') || 
+            nameLower.includes('americano') || nameLower.includes('cappuccino') || nameLower.includes('mocha') || 
+            nameLower.includes('filtre') || nameLower.includes('türk')) {
+          category = 'Kahveler';
+        } else if (nameLower.includes('çay') || nameLower.includes('matcha') || nameLower.includes('bitki')) {
+          category = 'Çaylar';
+        } else if (nameLower.includes('tatlı') || nameLower.includes('trileçe') || nameLower.includes('cheesecake') || 
+                   nameLower.includes('pasta') || nameLower.includes('tiramisu') || nameLower.includes('waffle') || 
+                   nameLower.includes('dondurma')) {
+          category = 'Tatlılar';
+        } else if (nameLower.includes('burger') || nameLower.includes('sandviç') || nameLower.includes('tost')) {
+          category = 'Burgerler ve Sandviçler';
+        } else if (nameLower.includes('pizza')) {
+          category = 'Pizzalar';
+        } else if (nameLower.includes('salata')) {
+          category = 'Salatalar';
+        } else if (nameLower.includes('çorba')) {
+          category = 'Çorbalar';
+        } else if (nameLower.includes('kola') || nameLower.includes('gazoz') || nameLower.includes('limonata') || 
+                   nameLower.includes('meyve suyu') || nameLower.includes('ayran')) {
+          category = 'Soğuk İçecekler';
+        } else if (nameLower.includes('su')) {
+          category = 'Sular';
+        } else if (nameLower.includes('kahvaltı') || nameLower.includes('omlet') || nameLower.includes('menemen')) {
+          category = 'Kahvaltılıklar';
+        } else if (nameLower.includes('yemek') || nameLower.includes('et') || nameLower.includes('tavuk') || 
+                   nameLower.includes('balık')) {
+          category = 'Ana Yemekler';
+        }
+
         if (price > 0) {
-          return { name, price, description };
+          return { name, price, description, category };
         }
       }
       return null;
-    }).filter(Boolean) as Array<{ name: string; price: number; description: string }>;
+    }).filter(Boolean) as Array<{ name: string; price: number; description: string; category: string }>;
     setParsedProducts(parsed);
   };
 
@@ -470,11 +504,45 @@ function AdminMenuContent() {
             // Remove price from line to get name
             const name = line.replace(/(\d+[.,]?\d*)\s*(?:₺|TL|tl)?/g, '').trim();
             
+            // Auto-detect category based on product name
+            let category = 'Diğer';
+            const nameLower = name.toLowerCase();
+            
+            if (nameLower.includes('kahve') || nameLower.includes('latte') || nameLower.includes('espresso') || 
+                nameLower.includes('americano') || nameLower.includes('cappuccino') || nameLower.includes('mocha') || 
+                nameLower.includes('filtre') || nameLower.includes('türk')) {
+              category = 'Kahveler';
+            } else if (nameLower.includes('çay') || nameLower.includes('matcha') || nameLower.includes('bitki')) {
+              category = 'Çaylar';
+            } else if (nameLower.includes('tatlı') || nameLower.includes('trileçe') || nameLower.includes('cheesecake') || 
+                       nameLower.includes('pasta') || nameLower.includes('tiramisu') || nameLower.includes('waffle') || 
+                       nameLower.includes('dondurma')) {
+              category = 'Tatlılar';
+            } else if (nameLower.includes('burger') || nameLower.includes('sandviç') || nameLower.includes('tost')) {
+              category = 'Burgerler ve Sandviçler';
+            } else if (nameLower.includes('pizza')) {
+              category = 'Pizzalar';
+            } else if (nameLower.includes('salata')) {
+              category = 'Salatalar';
+            } else if (nameLower.includes('çorba')) {
+              category = 'Çorbalar';
+            } else if (nameLower.includes('kola') || nameLower.includes('gazoz') || nameLower.includes('limonata') || 
+                       nameLower.includes('meyve suyu') || nameLower.includes('ayran')) {
+              category = 'Soğuk İçecekler';
+            } else if (nameLower.includes('su')) {
+              category = 'Sular';
+            } else if (nameLower.includes('kahvaltı') || nameLower.includes('omlet') || nameLower.includes('menemen')) {
+              category = 'Kahvaltılıklar';
+            } else if (nameLower.includes('yemek') || nameLower.includes('et') || nameLower.includes('tavuk') || 
+                       nameLower.includes('balık')) {
+              category = 'Ana Yemekler';
+            }
+            
             if (name && price > 0) {
-              return { name, price, description: '' };
+              return { name, price, description: '', category };
             }
             return null;
-          }).filter(Boolean) as Array<{ name: string; price: number; description: string }>;
+          }).filter(Boolean) as Array<{ name: string; price: number; description: string; category: string }>;
           
           setOcrResults(parsed);
         } catch (error) {
@@ -560,18 +628,57 @@ function AdminMenuContent() {
   };
 
   const addBulkProducts = async () => {
-    if (!cafeId || !productForm.category_id) {
-      alert("Lütfen bir kategori seçin");
+    if (!cafeId) {
+      alert("Kafe ID bulunamadı");
       return;
     }
 
+    // Create categories from parsed products if they don't exist
+    const uniqueCategories = [...new Set(parsedProducts.map(p => p.category))];
+    const categoryMap = new Map<string, string>();
+
+    for (const categoryName of uniqueCategories) {
+      // Check if category already exists
+      let category = categories.find(c => c.name === categoryName);
+      
+      if (!category) {
+        // Create new category
+        const result = await createCategoryForCafe(cafeId, {
+          name: categoryName,
+          description: '',
+          icon: '',
+          color: '',
+          sort_order: categories.length,
+          is_active: true,
+        });
+        
+        if (result.ok) {
+          category = result.data;
+          setCategories([...categories, category]);
+        } else {
+          console.error(`Kategori oluşturma hatası: ${categoryName}`);
+          continue;
+        }
+      }
+      
+      categoryMap.set(categoryName, category.id);
+    }
+
+    // Create products with their categories
     for (const product of parsedProducts) {
+      const categoryId = categoryMap.get(product.category);
+      
+      if (!categoryId) {
+        console.error(`Kategori bulunamadı: ${product.category}`);
+        continue;
+      }
+
       const input: CreateProductInput = {
         cafeId,
         name: product.name,
         description: product.description,
         price: product.price,
-        category_id: productForm.category_id,
+        category_id: categoryId,
         image_url: selectedDefaultImage || '',
         is_available: true,
         is_featured: false,
@@ -591,18 +698,57 @@ function AdminMenuContent() {
   };
 
   const addOcrProducts = async () => {
-    if (!cafeId || !productForm.category_id) {
-      alert("Lütfen bir kategori seçin");
+    if (!cafeId) {
+      alert("Kafe ID bulunamadı");
       return;
     }
 
+    // Create categories from OCR results if they don't exist
+    const uniqueCategories = [...new Set(ocrResults.map(p => p.category))];
+    const categoryMap = new Map<string, string>();
+
+    for (const categoryName of uniqueCategories) {
+      // Check if category already exists
+      let category = categories.find(c => c.name === categoryName);
+      
+      if (!category) {
+        // Create new category
+        const result = await createCategoryForCafe(cafeId, {
+          name: categoryName,
+          description: '',
+          icon: '',
+          color: '',
+          sort_order: categories.length,
+          is_active: true,
+        });
+        
+        if (result.ok) {
+          category = result.data;
+          setCategories([...categories, category]);
+        } else {
+          console.error(`Kategori oluşturma hatası: ${categoryName}`);
+          continue;
+        }
+      }
+      
+      categoryMap.set(categoryName, category.id);
+    }
+
+    // Create products with their categories
     for (const product of ocrResults) {
+      const categoryId = categoryMap.get(product.category);
+      
+      if (!categoryId) {
+        console.error(`Kategori bulunamadı: ${product.category}`);
+        continue;
+      }
+
       const input: CreateProductInput = {
         cafeId,
         name: product.name,
         description: product.description,
         price: product.price,
-        category_id: productForm.category_id,
+        category_id: categoryId,
         image_url: selectedDefaultImage || '',
         is_available: true,
         is_featured: false,
@@ -962,19 +1108,6 @@ function AdminMenuContent() {
                               required
                             />
                           </div>
-                          <div>
-                            <Label>Kategori</Label>
-                            <select
-                              value={productForm.category_id}
-                              onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
-                              className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                            >
-                              <option value="">Seçiniz</option>
-                              {categories.map((cat) => (
-                                <option key={cat.id} value={cat.id}>{cat.name}</option>
-                              ))}
-                            </select>
-                          </div>
                         </div>
                         <div>
                           <Label>Görsel Yükle</Label>
@@ -1049,19 +1182,6 @@ function AdminMenuContent() {
                     <TabsContent value="bulk">
                       <div className="space-y-4">
                         <div>
-                          <Label>Kategori</Label>
-                          <select
-                            value={productForm.category_id}
-                            onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
-                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                          >
-                            <option value="">Seçiniz</option>
-                            {categories.map((cat) => (
-                              <option key={cat.id} value={cat.id}>{cat.name}</option>
-                            ))}
-                          </select>
-                        </div>
-                        <div>
                           <Label>Ürünleri Yazın (Format: İsim - Fiyat - Açıklama)</Label>
                           <Textarea
                             value={bulkText}
@@ -1095,19 +1215,6 @@ function AdminMenuContent() {
                     
                     <TabsContent value="ocr">
                       <div className="space-y-4">
-                        <div>
-                          <Label>Kategori</Label>
-                          <select
-                            value={productForm.category_id}
-                            onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
-                            className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                          >
-                            <option value="">Seçiniz</option>
-                            {categories.map((cat) => (
-                              <option key={cat.id} value={cat.id}>{cat.name}</option>
-                            ))}
-                          </select>
-                        </div>
                         <div>
                           <Label>Menü Fotoğrafı Yükle</Label>
                           <Input
@@ -1169,19 +1276,6 @@ function AdminMenuContent() {
                           onChange={(e) => setProductForm({ ...productForm, price: parseFloat(e.target.value) })}
                           required
                         />
-                      </div>
-                      <div>
-                        <Label>Kategori</Label>
-                        <select
-                          value={productForm.category_id}
-                          onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
-                          className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                        >
-                          <option value="">Seçiniz</option>
-                          {categories.map((cat) => (
-                            <option key={cat.id} value={cat.id}>{cat.name}</option>
-                          ))}
-                        </select>
                       </div>
                     </div>
                     <div>

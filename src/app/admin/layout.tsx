@@ -2,11 +2,28 @@
 
 import { Sidebar } from "@/components/Sidebar"
 import { useSearchParams } from "next/navigation"
-import { Suspense } from "react"
+import { Suspense, useEffect, useState } from "react"
+import { useRouter } from "next/navigation"
 
 function AdminContent({ children }: { children: React.ReactNode }) {
   const searchParams = useSearchParams()
   const cafeId = searchParams.get('cafe_id')
+  const router = useRouter()
+  const [isAuthenticated, setIsAuthenticated] = useState(false)
+  
+  useEffect(() => {
+    // Check for auth cookie
+    const authCookie = document.cookie.includes('auth-token')
+    if (!authCookie) {
+      router.push('/admin/login')
+    } else {
+      setIsAuthenticated(true)
+    }
+  }, [router])
+  
+  if (!isAuthenticated) {
+    return <div className="min-h-screen bg-background flex items-center justify-center">Yükleniyor...</div>
+  }
   
   return (
     <div className="min-h-screen bg-background flex">

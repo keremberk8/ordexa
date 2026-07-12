@@ -33,6 +33,9 @@ function LoginContent() {
     if (result.ok) {
       const data = result.data;
       
+      // Set auth cookie
+      document.cookie = `auth-token=${data.cafeId || 'super_admin'}; path=/; max-age=86400`;
+      
       // Redirect based on role
       if (data.role === 'super_admin') {
         router.push('/admin/super');
