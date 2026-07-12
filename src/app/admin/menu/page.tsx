@@ -381,13 +381,64 @@ function AdminMenuContent() {
   const parseBulkText = () => {
     const lines = bulkText.split('\n').filter(line => line.trim());
     const parsed = lines.map(line => {
-      const parts = line.split('-').map(p => p.trim());
+      // Try different separators: -, |, ;, comma, tab
+      let parts: string[] = [];
+      if (line.includes('-')) {
+        parts = line.split('-').map(p => p.trim());
+      } else if (line.includes('|')) {
+        parts = line.split('|').map(p => p.trim());
+      } else if (line.includes(';')) {
+        parts = line.split(';').map(p => p.trim());
+      } else if (line.includes(',')) {
+        parts = line.split(',').map(p => p.trim());
+      } else {
+        parts = line.split(/\s+/).filter(p => p.trim());
+      }
+
       if (parts.length >= 2) {
         const name = parts[0];
-        const priceStr = parts[1].replace(/[^\d.,]/g, '');
-        const price = parseFloat(priceStr.replace(',', '.')) || 0;
-        const description = parts.slice(2).join(' ') || '';
-        return { name, price, description };
+        // Find price in remaining parts (look for numbers with currency symbols)
+        let price = 0;
+        let description = '';
+        let priceIndex = -1;
+
+        for (let i = 1; i < parts.length; i++) {
+          const part = parts[i];
+          // Check if this part contains a price
+          const priceMatch = part.match(/[\d.,]+/);
+          if (priceMatch) {
+            const priceStr = priceMatch[0].replace(/[^\d.,]/g, '');
+            const parsedPrice = parseFloat(priceStr.replace(',', '.')) || 0;
+            if (parsedPrice > 0) {
+              price = parsedPrice;
+              priceIndex = i;
+              break;
+            }
+          }
+        }
+
+        // If no price found in parts, try to extract from the whole line
+        if (price === 0) {
+          const priceMatch = line.match(/[\d.,]+\s*(TL|₺|\$|€)?/i);
+          if (priceMatch) {
+            const priceStr = priceMatch[0].replace(/[^\d.,]/g, '');
+            price = parseFloat(priceStr.replace(',', '.')) || 0;
+          }
+        }
+
+        // Build description from parts after price
+        if (priceIndex > 0) {
+          description = parts.slice(priceIndex + 1).join(' ');
+        } else if (parts.length > 2) {
+          description = parts.slice(2).join(' ');
+        }
+
+        // Clean up description - remove currency symbols and numbers
+        description = description.replace(/TL|₺|\$|€|£/gi, '').trim();
+
+        if (price > 0) {
+          return { name, price, description };
+        }
       }
       return null;
     }).filter(Boolean) as Array<{ name: string; price: number; description: string }>;
@@ -602,7 +653,7 @@ function AdminMenuContent() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8" style={{ minHeight: '100vh', backgroundColor: '#f8fafc' }}>
+    <div className="container mx-auto px-4 py-8" style={{ minHeight: '100vh', backgroundColor: '#f8fafc', overflowX: 'hidden' }}>
       <div className="flex items-center justify-between mb-8" style={{ backgroundColor: '#ffffff', padding: '24px', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
         <div className="flex items-center gap-4">
           <Button
@@ -696,7 +747,7 @@ function AdminMenuContent() {
                   + Yeni Kategori Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', maxWidth: '500px', width: '90vw' }}>
+              <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '400px', width: '90vw' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingCategory ? 'Kategori Düzenle' : 'Yeni Kategori'}</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Kategori bilgilerini girin</DialogDescription>
@@ -866,7 +917,7 @@ function AdminMenuContent() {
                   + Yeni Ürün Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent className="max-w-4xl" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px' }}>
+              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingProduct ? 'Ürün Düzenle' : 'Yeni Ürün'}</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Ürün bilgilerini girin</DialogDescription>
@@ -972,6 +1023,7 @@ function AdminMenuContent() {
                             type="checkbox"
                             checked={productForm.is_available}
                             onChange={(e) => setProductForm({ ...productForm, is_available: e.target.checked })}
+                            style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                           />
                         </div>
                         <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
@@ -983,6 +1035,7 @@ function AdminMenuContent() {
                             type="checkbox"
                             checked={productForm.is_featured}
                             onChange={(e) => setProductForm({ ...productForm, is_featured: e.target.checked })}
+                            style={{ width: '24px', height: '24px', cursor: 'pointer' }}
                           />
                         </div>
                         <DialogFooter>
@@ -1011,9 +1064,12 @@ function AdminMenuContent() {
                           <Textarea
                             value={bulkText}
                             onChange={(e) => setBulkText(e.target.value)}
-                            placeholder="Hamburger - 150 TL - Dana köfte&#10;Pizza - 180 TL - Mozzarella, domates&#10;Cola - 25 TL - 330ml"
-                            rows={6}
+                            placeholder="Hamburger - 150 TL - Dana köfte&#10;Pizza - 180 TL - Mozzarella, domates&#10;Cola - 25 TL - 330ml&#10;&#10;Alternatif formatlar:&#10;Hamburger | 150 TL | Dana köfte&#10;Pizza; 180 TL; Mozzarella, domates"
+                            rows={8}
                           />
+                          <p className="text-xs text-muted-foreground mt-2">
+                            Desteklenen ayırıcılar: -, |, ;, virgül. Fiyat formatları: 150 TL, 150₺, 150.00, 150,00
+                          </p>
                         </div>
                         <Button onClick={parseBulkText} variant="outline">
                           Yazıyı Analiz Et
@@ -1283,7 +1339,7 @@ function AdminMenuContent() {
                   + Yeni Kampanya Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px', maxWidth: '500px', width: '90vw' }}>
+              <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '400px', width: '90vw' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingCampaign ? 'Kampanya Düzenle' : 'Yeni Kampanya'}</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Kampanya bilgilerini girin</DialogDescription>
@@ -1487,7 +1543,7 @@ function AdminMenuContent() {
                   + Yeni Kupon Oluştur
                 </Button>
               </DialogTrigger>
-              <DialogContent style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '24px' }}>
+              <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '400px', width: '90vw' }}>
                 <DialogHeader>
                   <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>Yeni Kupon</DialogTitle>
                   <DialogDescription style={{ color: '#64748b' }}>Kupon bilgilerini girin</DialogDescription>
@@ -1646,6 +1702,47 @@ function AdminMenuContent() {
           </Card>
         </div>
       ) : null}
+
+      {/* Sticky Bottom Navigation for Mobile */}
+      <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
+        <div className="flex justify-around py-3">
+          <button
+            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+            className="flex flex-col items-center gap-1 text-sm"
+          >
+            <span className="text-xl">📋</span>
+            <span>Siparişler</span>
+          </button>
+          <button
+            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+            className="flex flex-col items-center gap-1 text-sm"
+          >
+            <span className="text-xl">🪑</span>
+            <span>Masalar</span>
+          </button>
+          <button
+            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+            className="flex flex-col items-center gap-1 text-sm"
+          >
+            <span className="text-xl">🍳</span>
+            <span>Mutfak</span>
+          </button>
+          <button
+            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+            className="flex flex-col items-center gap-1 text-sm"
+          >
+            <span className="text-xl">🍺</span>
+            <span>Bar</span>
+          </button>
+          <button
+            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+            className="flex flex-col items-center gap-1 text-sm"
+          >
+            <span className="text-xl">📊</span>
+            <span>Analitik</span>
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

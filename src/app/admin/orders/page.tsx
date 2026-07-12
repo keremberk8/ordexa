@@ -2,11 +2,14 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
-import { 
-  getOrdersByCafe, 
-  updateOrderStatusForCafe, 
+import {
+  getOrdersByCafe,
+  updateOrderStatusForCafe,
   updatePaymentStatusForCafe,
-  OrderAdminSelect 
+  archiveOrderToHistory,
+  updateMonthlyRevenue,
+  getOrderHistoryByCafe,
+  OrderAdminSelect
 } from '@/lib/db/services/orderService';
 import { 
   getTablesByCafe,
@@ -50,6 +53,9 @@ function AdminOrdersContent() {
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
   const [serviceCalls, setServiceCalls] = useState<any[]>([]);
   const [averageRating, setAverageRating] = useState<{ average: number; count: number }>({ average: 0, count: 0 });
+  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
+  const [orderHistory, setOrderHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -80,10 +86,6 @@ function AdminOrdersContent() {
       
       if (serviceCallsResult.ok) {
         setServiceCalls(serviceCallsResult.data);
-        // Play notification sound if there are new service calls
-        if (serviceCallsResult.data.length > 0) {
-          playNotificationSound();
-        }
       }
       
       if (ratingResult.ok) {
@@ -94,8 +96,26 @@ function AdminOrdersContent() {
     }
 
     fetchData();
+  }, [cafeId]);
 
-    // Setup realtime subscriptions
+  // Fetch order history when tab changes to history
+  useEffect(() => {
+    async function fetchHistory() {
+      if (!cafeId || activeTab !== 'history') return;
+
+      setHistoryLoading(true);
+      const historyResult = await getOrderHistoryByCafe(cafeId, 100);
+      if (historyResult.ok) {
+        setOrderHistory(historyResult.data);
+      }
+      setHistoryLoading(false);
+    }
+
+    fetchHistory();
+  }, [cafeId, activeTab]);
+
+  // Setup realtime subscriptions
+  useEffect(() => {
     if (cafeId) {
       const supabase = createClient();
       
@@ -116,10 +136,6 @@ function AdminOrdersContent() {
             getOrdersByCafe(cafeId).then(result => {
               if (result.ok) {
                 setOrders(result.data);
-                // Play notification sound for new orders
-                if (payload.eventType === 'INSERT') {
-                  playNotificationSound();
-                }
               }
             });
           }
@@ -143,10 +159,6 @@ function AdminOrdersContent() {
             getPendingServiceCalls(cafeId).then(result => {
               if (result.ok) {
                 setServiceCalls(result.data);
-                // Play notification sound for new service calls
-                if (payload.eventType === 'INSERT') {
-                  playNotificationSound();
-                }
               }
             });
           }
@@ -160,23 +172,6 @@ function AdminOrdersContent() {
       };
     }
   }, [cafeId]);
-
-  const playNotificationSound = () => {
-    // Create a simple beep sound using Web Audio API
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
-    oscillator.frequency.value = 800;
-    oscillator.type = 'sine';
-    gainNode.gain.value = 0.3;
-    
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.2);
-  };
 
   // Calculate daily product sales
   const dailyProductSales = React.useMemo(() => {
@@ -222,15 +217,23 @@ function AdminOrdersContent() {
 
     setUpdatingOrderId(orderId);
     const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
-    
+
     if (result.ok) {
-      setOrders(orders.map(order => 
+      // If order is cancelled, archive to history
+      if (newStatus === ORDER_STATUSES.CANCELLED) {
+        const order = orders.find(o => o.id === orderId);
+        if (order) {
+          await archiveOrderToHistory(orderId, ORDER_STATUSES.CANCELLED, order.payment_method || undefined, order.payment_status || undefined);
+        }
+      }
+
+      setOrders(orders.map(order =>
         order.id === orderId ? { ...order, status: newStatus } : order
       ));
     } else {
       alert(result.error.message);
     }
-    
+
     setUpdatingOrderId(null);
   };
 
@@ -254,7 +257,7 @@ function AdminOrdersContent() {
     }
 
     setUpdatingOrderId(selectedOrder.id);
-    
+
     // Update payment status and complete order
     const result = await updatePaymentStatusForCafe(cafeId, selectedOrder.id, {
       payment_status: PAYMENT_STATUSES.PAID,
@@ -268,9 +271,15 @@ function AdminOrdersContent() {
       });
 
       if (statusResult.ok) {
-        setOrders(orders.map(order => 
-          order.id === selectedOrder.id 
-            ? { ...order, payment_status: PAYMENT_STATUSES.PAID, status: ORDER_STATUSES.COMPLETED } 
+        // Archive order to history
+        await archiveOrderToHistory(selectedOrder.id, ORDER_STATUSES.COMPLETED, paymentMethod, PAYMENT_STATUSES.PAID);
+
+        // Update monthly revenue
+        await updateMonthlyRevenue(cafeId, selectedOrder.final_amount);
+
+        setOrders(orders.map(order =>
+          order.id === selectedOrder.id
+            ? { ...order, payment_status: PAYMENT_STATUSES.PAID, status: ORDER_STATUSES.COMPLETED }
             : order
         ));
         alert("Ödeme alındı ve hesap kapatıldı");
@@ -473,7 +482,7 @@ function AdminOrdersContent() {
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={{ overflowX: 'hidden' }}>
       {/* Navigation */}
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
@@ -529,7 +538,32 @@ function AdminOrdersContent() {
         </div>
       </div>
 
-      {/* Dashboard Summary Cards */}
+      {/* Tab Navigation */}
+      <div className="flex gap-2 mb-6">
+        <button
+          onClick={() => setActiveTab('active')}
+          className={`px-6 py-3 rounded-lg font-medium transition-all ${
+            activeTab === 'active'
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted hover:bg-muted/80'
+          }`}
+        >
+          Aktif Siparişler
+        </button>
+        <button
+          onClick={() => setActiveTab('history')}
+          className={`px-6 py-3 rounded-lg font-medium transition-all ${
+            activeTab === 'history'
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted hover:bg-muted/80'
+          }`}
+        >
+          Geçmiş Siparişler
+        </button>
+      </div>
+
+      {/* Dashboard Summary Cards - Only show on active tab */}
+      {activeTab === 'active' && (
       <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
         <Card className="bg-gradient-to-br from-green-50 to-green-100 border-green-200">
           <CardHeader className="pb-2">
@@ -587,7 +621,11 @@ function AdminOrdersContent() {
           </CardContent>
         </Card>
       </div>
+      )}
 
+      {/* Active Orders Section */}
+      {activeTab === 'active' && (
+      <>
       {/* Bugün Satılanlar */}
       <Card>
         <CardHeader>
@@ -662,7 +700,62 @@ function AdminOrdersContent() {
           </CardContent>
         </Card>
       )}
+      </>
+      )}
 
+      {/* History Section */}
+      {activeTab === 'history' && (
+      <Card>
+        <CardHeader>
+          <CardTitle>📜 Geçmiş Siparişler</CardTitle>
+          <CardDescription>Tamamlanmış ve iptal edilen siparişler</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {historyLoading ? (
+            <div className="text-center py-8">
+              <Skeleton className="h-8 w-full mb-4" />
+              <Skeleton className="h-8 w-full mb-4" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : orderHistory.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Henüz geçmiş sipariş yok
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Sipariş No</TableHead>
+                  <TableHead>Tarih</TableHead>
+                  <TableHead>Masa</TableHead>
+                  <TableHead>Tutar</TableHead>
+                  <TableHead>Durum</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {orderHistory.map((order) => (
+                  <TableRow key={order.id}>
+                    <TableCell className="font-medium">#{order.order_number}</TableCell>
+                    <TableCell>{new Date(order.completed_at).toLocaleString('tr-TR')}</TableCell>
+                    <TableCell>{order.table_id ? `Masa ${order.table_id.toString().slice(-4)}` : '-'}</TableCell>
+                    <TableCell>{order.final_amount.toFixed(2)} ₺</TableCell>
+                    <TableCell>
+                      <Badge className={order.status === 'completed' ? 'bg-green-500' : 'bg-red-500'}>
+                        {order.status === 'completed' ? 'Tamamlandı' : 'İptal'}
+                      </Badge>
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
+      )}
+
+      {/* Active Orders List - Only show on active tab */}
+      {activeTab === 'active' && (
+      <>
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-3xl font-bold">Canlı Mutfak Paneli</h1>
@@ -785,6 +878,8 @@ function AdminOrdersContent() {
               <div className="border-b border-dashed pb-2 mb-2">
                 <p><strong>Sipariş No:</strong> {selectedOrder.order_number}</p>
                 <p><strong>Tarih:</strong> {new Date(selectedOrder.created_at).toLocaleString('tr-TR')}</p>
+                <p><strong>Saat:</strong> {new Date(selectedOrder.created_at).toLocaleTimeString('tr-TR')}</p>
+                <p><strong>Masa:</strong> {selectedOrder.table_id ? `Masa ${selectedOrder.table_id.toString().slice(-4)}` : 'Belirtilmemiş'}</p>
                 <p><strong>Durum:</strong> {selectedOrder.status}</p>
               </div>
               {selectedOrder.items?.map((item, index) => (
@@ -895,8 +990,51 @@ function AdminOrdersContent() {
           </DialogFooter>
         </DialogContent>
       </Dialog>
+    </>
+    )}
     </div>
   );
+
+  {/* Sticky Bottom Navigation for Mobile */}
+  <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
+    <div className="flex justify-around py-3">
+      <button
+        onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm text-primary"
+      >
+        <span className="text-xl">📋</span>
+        <span>Siparişler</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">🪑</span>
+        <span>Masalar</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">🍳</span>
+        <span>Mutfak</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">🍺</span>
+        <span>Bar</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">📊</span>
+        <span>Analitik</span>
+      </button>
+    </div>
+  </div>
 }
 
 export default function AdminOrdersPage() {

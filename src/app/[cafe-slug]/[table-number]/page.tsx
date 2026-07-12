@@ -80,6 +80,7 @@ function CafeMenuContent() {
   const [error, setError] = useState<string | null>(null);
   
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
+  const [filterType, setFilterType] = useState<'all' | 'featured' | 'today'>('all');
   const [showCheckout, setShowCheckout] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [specialRequests, setSpecialRequests] = useState('');
@@ -91,7 +92,7 @@ function CafeMenuContent() {
   const [appliedCoupon, setAppliedCoupon] = useState<any>(null);
   
   const { categories, loading: categoriesLoading, error: categoriesError } = useCategoriesClient(cafeId || '');
-  const { products, loading: productsLoading, error: productsError } = useProductsClient(cafeId || '', selectedCategoryId || null);
+  const { products: categoryProducts, loading: productsLoading, error: productsError } = useProductsClient(cafeId || '', selectedCategoryId || null);
   const { addToCart, removeFromCart, updateQuantity, cartCount, cart, cartTotal, clearCart } = useCartClient();
 
   // Fetch cafe and table data
@@ -172,8 +173,30 @@ function CafeMenuContent() {
   // Get featured products from all products
   const featuredProducts = allProducts.filter(p => p.is_featured && p.is_available);
 
+  // Filter products based on filter type and category
+  const filteredProducts = (() => {
+    let products = allProducts;
+
+    // Apply category filter
+    if (selectedCategoryId) {
+      products = products.filter(p => p.category_id === selectedCategoryId);
+    }
+
+    // Apply special filters
+    if (filterType === 'featured') {
+      products = products.filter(p => p.is_featured && p.is_available);
+    } else if (filterType === 'today') {
+      products = products.filter(p => p.is_featured && p.is_available);
+    }
+
+    return products;
+  })();
+
   const handleAddToCart = (product: ProductPublicSelect) => {
     addToCart(product);
+    const existingItem = cart.find((item) => item.id === product.id);
+    const quantity = existingItem ? existingItem.quantity + 1 : 1;
+    alert(`${product.name} sepete eklendi (${quantity} adet)`);
   };
 
   const handleCartClick = () => {
@@ -257,12 +280,17 @@ function CafeMenuContent() {
       return;
     }
 
+    if (!tableId) {
+      alert("Masa bilgisi bulunamadı. Lütfen QR kodu yeniden okutunuz.");
+      return;
+    }
+
     setIsSubmitting(true);
-    
+
     try {
       const orderInput: CreateOrderInput = {
         cafeId,
-        tableId: tableId || null,
+        tableId: tableId,
         specialRequests: specialRequests || null,
         items: cart.map((item) => ({
           product_id: item.id,
@@ -333,16 +361,25 @@ function CafeMenuContent() {
       {/* Cafe Header */}
       {cafe && (
         <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center gap-4 mb-6">
-            {cafe.logo_url && (
-              <img src={cafe.logo_url} alt={cafe.name} className="w-16 h-16 rounded-lg object-cover" />
-            )}
-            <div>
-              <h1 className="text-2xl font-bold">{cafe.name}</h1>
-              {cafe.description && (
-                <p className="text-muted-foreground">{cafe.description}</p>
+          <div className="flex items-center justify-between mb-6">
+            <div className="flex items-center gap-4">
+              {cafe.logo_url && (
+                <img src={cafe.logo_url} alt={cafe.name} className="w-16 h-16 rounded-lg object-cover" />
               )}
+              <div>
+                <h1 className="text-2xl font-bold">{cafe.name}</h1>
+                {cafe.description && (
+                  <p className="text-muted-foreground">{cafe.description}</p>
+                )}
+              </div>
             </div>
+            <Button
+              variant="outline"
+              onClick={() => router.push(`/${cafeSlug}/${tableNumber}/history?cafe_id=${cafeId}`)}
+              className="gap-2"
+            >
+              📜 Sipariş Geçmişi
+            </Button>
           </div>
         </div>
       )}
@@ -364,9 +401,9 @@ function CafeMenuContent() {
             ) : (
               <>
                 <button
-                  onClick={() => setSelectedCategoryId(null)}
+                  onClick={() => { setSelectedCategoryId(null); setFilterType('all'); }}
                   className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                    selectedCategoryId === null
+                    selectedCategoryId === null && filterType === 'all'
                       ? 'border-primary bg-primary text-primary-foreground'
                       : 'border-border hover:border-primary/50'
                   }`}
@@ -374,16 +411,38 @@ function CafeMenuContent() {
                   <span className="text-xl">🍽️</span>
                   <span className="font-medium">Tümü</span>
                 </button>
+                <button
+                  onClick={() => { setSelectedCategoryId(null); setFilterType('featured'); }}
+                  className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
+                    filterType === 'featured'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                >
+                  <span className="text-xl">⭐</span>
+                  <span className="font-medium">Öne Çıkanlar</span>
+                </button>
+                <button
+                  onClick={() => { setSelectedCategoryId(null); setFilterType('today'); }}
+                  className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
+                    filterType === 'today'
+                      ? 'border-primary bg-primary text-primary-foreground'
+                      : 'border-border hover:border-primary/50'
+                  }`}
+                >
+                  <span className="text-xl">🌟</span>
+                  <span className="font-medium">Bugünün Önerisi</span>
+                </button>
                 {categories.map((category) => (
                   <button
                     key={category.id}
-                    onClick={() => setSelectedCategoryId(category.id)}
+                    onClick={() => { setSelectedCategoryId(category.id); setFilterType('all'); }}
                     className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                      selectedCategoryId === category.id
+                      selectedCategoryId === category.id && filterType === 'all'
                         ? 'border-primary bg-primary text-primary-foreground'
                         : 'border-border hover:border-primary/50'
                     }`}
-                    style={selectedCategoryId === category.id ? { backgroundColor: category.color || undefined } : {}}
+                    style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined } : {}}
                   >
                     <span className="text-xl">{category.icon || '📂'}</span>
                     <span className="font-medium">{category.name}</span>
@@ -496,7 +555,7 @@ function CafeMenuContent() {
               <p className="text-destructive">{productsError}</p>
             </CardContent>
           </Card>
-        ) : products.length === 0 ? (
+        ) : filteredProducts.length === 0 ? (
           <Card className="max-w-md mx-auto">
             <CardContent className="pt-12 text-center">
               <div className="text-6xl mb-4">🍔</div>
@@ -506,7 +565,7 @@ function CafeMenuContent() {
           </Card>
         ) : (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {products.map((product) => (
+            {filteredProducts.map((product) => (
               <ProductCard
                 key={product.id}
                 product={product}

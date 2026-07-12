@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { getOrdersByCafe, updateOrderStatusForCafe, OrderAdminSelect } from '@/lib/db/services/orderService';
+import { getOrdersByCafe, updateOrderStatusForCafe, getOrderHistoryByCafe, OrderAdminSelect } from '@/lib/db/services/orderService';
 import { ORDER_STATUSES } from '@/lib/db/validators/order.schema';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +20,9 @@ function BarContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [updatingOrderId, setUpdatingOrderId] = useState<string | null>(null);
+  const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
+  const [orderHistory, setOrderHistory] = useState<any[]>([]);
+  const [historyLoading, setHistoryLoading] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -51,8 +54,33 @@ function BarContent() {
     }
 
     fetchData();
+  }, [cafeId]);
 
-    // Setup realtime subscription
+  // Fetch order history when tab changes to history
+  useEffect(() => {
+    async function fetchHistory() {
+      if (!cafeId || activeTab !== 'history') return;
+
+      setHistoryLoading(true);
+      const historyResult = await getOrderHistoryByCafe(cafeId, 100);
+      if (historyResult.ok) {
+        // Filter history for bar orders only
+        const barHistory = historyResult.data.filter((order: any) => {
+          if (!order.items) return false;
+          return order.items.some((item: any) => {
+            return item.product_department === 'bar';
+          });
+        });
+        setOrderHistory(barHistory);
+      }
+      setHistoryLoading(false);
+    }
+
+    fetchHistory();
+  }, [cafeId, activeTab]);
+
+  // Setup realtime subscription
+  useEffect(() => {
     if (cafeId) {
       const supabase = createClient();
       const ordersChannel = supabase
@@ -131,7 +159,34 @@ function BarContent() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
+    <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
+      {/* Tab Navigation */}
+      <div className="flex gap-2 mb-6">
+        <button
+          onClick={() => setActiveTab('active')}
+          className={`px-6 py-3 rounded-lg font-medium transition-all ${
+            activeTab === 'active'
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted hover:bg-muted/80'
+          }`}
+        >
+          Aktif Siparişler
+        </button>
+        <button
+          onClick={() => setActiveTab('history')}
+          className={`px-6 py-3 rounded-lg font-medium transition-all ${
+            activeTab === 'history'
+              ? 'bg-primary text-primary-foreground'
+              : 'bg-muted hover:bg-muted/80'
+          }`}
+        >
+          Geçmiş Siparişler
+        </button>
+      </div>
+
+      {/* Active Orders Section */}
+      {activeTab === 'active' && (
+      <>
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold">🍺 Bar Sipariş Ekranı</h1>
@@ -213,6 +268,63 @@ function BarContent() {
             </Card>
           ))}
         </div>
+      )}
+      </>
+      )}
+
+      {/* History Section */}
+      {activeTab === 'history' && (
+      <Card>
+        <CardHeader>
+          <CardTitle>📜 Geçmiş Bar Siparişleri</CardTitle>
+          <CardDescription>Tamamlanmış ve iptal edilen bar siparişleri</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {historyLoading ? (
+            <div className="text-center py-8">
+              <Skeleton className="h-8 w-full mb-4" />
+              <Skeleton className="h-8 w-full mb-4" />
+              <Skeleton className="h-8 w-full" />
+            </div>
+          ) : orderHistory.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Henüz geçmiş sipariş yok
+            </div>
+          ) : (
+            <div className="space-y-4">
+              {orderHistory.map((order) => (
+                <Card key={order.id} className="border-2 border-gray-200">
+                  <CardHeader className="pb-3">
+                    <div className="flex items-center justify-between">
+                      <CardTitle className="text-lg">Masa {order.table_id ? order.table_id.toString().slice(0, 8) : 'Bilinmiyor'}</CardTitle>
+                      <Badge className={order.status === 'completed' ? 'bg-green-500' : 'bg-red-500'}>
+                        {order.status === 'completed' ? 'Tamamlandı' : 'İptal'}
+                      </Badge>
+                    </div>
+                    <CardDescription>
+                      {new Date(order.completed_at).toLocaleString('tr-TR')}
+                    </CardDescription>
+                  </CardHeader>
+                  <CardContent>
+                    <div className="space-y-2">
+                      {order.items && order.items
+                        .filter((item: any) => item.product_department === 'bar')
+                        .map((item: any, index: number) => (
+                        <div key={index} className="flex justify-between items-center p-2 bg-muted rounded">
+                          <div>
+                            <span className="font-medium">{item.quantity}x {item.product_name}</span>
+                          </div>
+                          <span className="text-sm text-muted-foreground">{(item.unit_price * item.quantity).toFixed(2)} ₺</span>
+                        </div>
+                      ))}
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          )}
+        </CardContent>
+      </Card>
       )}
     </div>
   );

@@ -411,9 +411,32 @@ CREATE INDEX IF NOT EXISTS idx_order_history_completed_at ON order_history(compl
 CREATE INDEX IF NOT EXISTS idx_order_history_created_at ON order_history(created_at DESC);
 
 -- ============================================
+-- MONTHLY REVENUE TRACKING
+-- ============================================
+
+CREATE TABLE IF NOT EXISTS monthly_revenue (
+    id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+    cafe_id UUID NOT NULL REFERENCES cafes(id) ON DELETE CASCADE,
+    year INTEGER NOT NULL,
+    month INTEGER NOT NULL CHECK (month >= 1 AND month <= 12),
+    total_revenue DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    total_orders INTEGER NOT NULL DEFAULT 0,
+    average_order_value DECIMAL(10, 2) NOT NULL DEFAULT 0,
+    created_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
+    updated_at TIMESTAMP WITH TIME ZONE DEFAULT TIMEZONE('utc'::text, NOW()) NOT NULL,
+    UNIQUE(cafe_id, year, month)
+);
+
+-- Indexes for monthly_revenue
+CREATE INDEX IF NOT EXISTS idx_monthly_revenue_cafe_id ON monthly_revenue(cafe_id);
+CREATE INDEX IF NOT EXISTS idx_monthly_revenue_year_month ON monthly_revenue(year, month);
+CREATE INDEX IF NOT EXISTS idx_monthly_revenue_created_at ON monthly_revenue(created_at DESC);
+
+-- ============================================
 -- REALTIME SUBSCRIPTIONS
 -- ============================================
 
 ALTER PUBLICATION supabase_realtime ADD TABLE orders;
 ALTER PUBLICATION supabase_realtime ADD TABLE order_items;
 ALTER PUBLICATION supabase_realtime ADD TABLE notifications;
+ALTER PUBLICATION supabase_realtime ADD TABLE order_history;

@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getProductsByCafeForAdmin } from '@/lib/db/services/productService';
-import { getOrdersByCafe } from '@/lib/db/services/orderService';
+import { getOrdersByCafe, getMonthlyRevenueByCafe } from '@/lib/db/services/orderService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Badge } from '@/components/ui/badge';
@@ -34,6 +34,7 @@ function AnalyticsContent() {
   const cafeId = searchParams.get('cafe_id');
   
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
+  const [monthlyRevenue, setMonthlyRevenue] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -48,9 +49,10 @@ function AnalyticsContent() {
       setLoading(true);
       
       try {
-        const [productsResult, ordersResult] = await Promise.all([
+        const [productsResult, ordersResult, revenueResult] = await Promise.all([
           getProductsByCafeForAdmin(cafeId),
           getOrdersByCafe(cafeId),
+          getMonthlyRevenueByCafe(cafeId, 12),
         ]);
         
         if (!productsResult.ok) {
@@ -59,6 +61,10 @@ function AnalyticsContent() {
         
         if (!ordersResult.ok) {
           throw new Error(ordersResult.error.message);
+        }
+
+        if (revenueResult.ok) {
+          setMonthlyRevenue(revenueResult.data);
         }
 
         const products = productsResult.data;
@@ -158,11 +164,21 @@ function AnalyticsContent() {
   }
 
   return (
-    <div className="container mx-auto px-4 py-8">
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
-        <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
-      </div>
+    <>
+      <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
+        <div className="mb-8 flex items-center justify-between">
+          <div>
+            <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
+            <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
+          </div>
+          <Button
+            variant="outline"
+            onClick={() => window.history.back()}
+            className="gap-2"
+          >
+            ← Geri Dön
+          </Button>
+        </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
         {/* En Çok Satan Ürünler */}
@@ -347,7 +363,90 @@ function AnalyticsContent() {
           </CardContent>
         </Card>
       </div>
+
+      {/* Monthly Revenue */}
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            💰 Aylık Ciro Raporlaması
+          </CardTitle>
+          <CardDescription>Son 12 ayın ciro ve sipariş istatistikleri</CardDescription>
+        </CardHeader>
+        <CardContent>
+          {monthlyRevenue.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">
+              Henüz ciro verisi yok
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Yıl</TableHead>
+                  <TableHead>Ay</TableHead>
+                  <TableHead>Toplam Ciro</TableHead>
+                  <TableHead>Sipariş Sayısı</TableHead>
+                  <TableHead>Ortalama Sipariş Tutarı</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {monthlyRevenue.map((revenue) => (
+                  <TableRow key={revenue.id}>
+                    <TableCell className="font-medium">{revenue.year}</TableCell>
+                    <TableCell>
+                      {new Date(revenue.year, revenue.month - 1).toLocaleString('tr-TR', { month: 'long' })}
+                    </TableCell>
+                    <TableCell className="font-bold text-green-600">{Number(revenue.total_revenue).toFixed(2)} ₺</TableCell>
+                    <TableCell>{revenue.total_orders}</TableCell>
+                    <TableCell>{Number(revenue.average_order_value).toFixed(2)} ₺</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          )}
+        </CardContent>
+      </Card>
     </div>
+
+    {/* Sticky Bottom Navigation for Mobile */}
+    <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
+      <div className="flex justify-around py-3">
+        <button
+          onClick={() => window.history.back()}
+          className="flex flex-col items-center gap-1 text-sm"
+        >
+          <span className="text-xl">📋</span>
+          <span>Siparişler</span>
+        </button>
+        <button
+          onClick={() => window.history.back()}
+          className="flex flex-col items-center gap-1 text-sm"
+        >
+          <span className="text-xl">🪑</span>
+          <span>Masalar</span>
+        </button>
+        <button
+          onClick={() => window.history.back()}
+          className="flex flex-col items-center gap-1 text-sm"
+        >
+          <span className="text-xl">🍳</span>
+          <span>Mutfak</span>
+        </button>
+        <button
+          onClick={() => window.history.back()}
+          className="flex flex-col items-center gap-1 text-sm"
+        >
+          <span className="text-xl">🍺</span>
+          <span>Bar</span>
+        </button>
+        <button
+          className="flex flex-col items-center gap-1 text-sm text-primary"
+        >
+          <span className="text-xl">📊</span>
+          <span>Analitik</span>
+        </button>
+      </div>
+    </div>
+    </>
   );
 }
 

@@ -161,10 +161,6 @@ function AdminTablesContent() {
           },
           (payload) => {
             console.log('Service call change (tables):', payload);
-            // Play notification sound for new service calls
-            if (payload.eventType === 'INSERT') {
-              playNotificationSound();
-            }
           }
         )
         .subscribe();
@@ -176,23 +172,6 @@ function AdminTablesContent() {
       };
     }
   }, [cafeId]);
-
-  const playNotificationSound = () => {
-    // Create a simple beep sound using Web Audio API
-    const audioContext = new (window.AudioContext || (window as any).webkitAudioContext)();
-    const oscillator = audioContext.createOscillator();
-    const gainNode = audioContext.createGain();
-    
-    oscillator.connect(gainNode);
-    gainNode.connect(audioContext.destination);
-    
-    oscillator.frequency.value = 800;
-    oscillator.type = 'sine';
-    gainNode.gain.value = 0.1;
-    
-    oscillator.start();
-    oscillator.stop(audioContext.currentTime + 0.1);
-  };
 
   const handleTableSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -453,7 +432,7 @@ function AdminTablesContent() {
   const totalCurrentAmount = tables.reduce((sum, t) => sum + (t.current_amount || 0), 0);
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-6" style={{ overflowX: 'hidden' }}>
       <div className="flex items-center justify-between">
         <div className="flex items-center gap-4">
           <Button
@@ -821,6 +800,47 @@ function AdminTablesContent() {
       </Dialog>
     </div>
   );
+
+  {/* Sticky Bottom Navigation for Mobile */}
+  <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
+    <div className="flex justify-around py-3">
+      <button
+        onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">📋</span>
+        <span>Siparişler</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm text-primary"
+      >
+        <span className="text-xl">🪑</span>
+        <span>Masalar</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">🍳</span>
+        <span>Mutfak</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">🍺</span>
+        <span>Bar</span>
+      </button>
+      <button
+        onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+        className="flex flex-col items-center gap-1 text-sm"
+      >
+        <span className="text-xl">📊</span>
+        <span>Analitik</span>
+      </button>
+    </div>
+  </div>
 }
 
 export default function AdminTablesPage() {
