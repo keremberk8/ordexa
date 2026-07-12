@@ -20,13 +20,13 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Navbar } from '@/components/Navbar';
+import { Sidebar } from '@/components/Sidebar';
 
 export const dynamic = 'force-dynamic';
 
 function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void }) {
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-xl rounded-2xl ${!product.is_available ? 'opacity-60' : ''}`}>
+    <Card className={`overflow-hidden hover:shadow-md transition-all rounded-card shadow-sm ${!product.is_available ? 'opacity-60' : ''}`}>
       <div className="aspect-video bg-muted relative overflow-hidden">
         {product.image_url ? (
           <img
@@ -39,24 +39,24 @@ function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, o
         )}
         {!product.is_available && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <Badge className="bg-destructive text-white text-lg px-4 py-2 rounded-xl">Tükendi</Badge>
+            <Badge className="bg-destructive text-white text-lg px-4 py-2 rounded-pill">Tükendi</Badge>
           </div>
         )}
       </div>
       <CardHeader className="pb-3">
-        <CardTitle className="text-lg line-clamp-1">{product.name}</CardTitle>
+        <CardTitle className="text-lg font-heading font-medium">{product.name}</CardTitle>
         {product.description && (
-          <CardDescription className="line-clamp-2">{product.description}</CardDescription>
+          <CardDescription className="line-clamp-2 text-muted">{product.description}</CardDescription>
         )}
       </CardHeader>
       <CardContent>
         <div className="flex items-center justify-between">
-          <span className="text-2xl font-bold text-primary">{product.price.toFixed(2)} ₺</span>
+          <span className="text-2xl font-heading font-medium text-foreground font-mono">{product.price.toFixed(2)} ₺</span>
           <Button
             onClick={() => onAddToCart(product)}
             disabled={!product.is_available}
             size="lg"
-            className="bg-primary hover:bg-primary/90"
+            className="bg-primary hover:bg-primary/90 rounded-button"
           >
             + Sepete Ekle
           </Button>
@@ -358,414 +358,419 @@ function CafeMenuContent() {
   }
 
   return (
-    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
-      <Navbar cartCount={cartCount} onCartClick={handleCartClick} isAdmin={false} tableNumber={table?.name || tableNumber} />
+    <div className="min-h-screen bg-background flex">
+      <Sidebar 
+        cartCount={cartCount} 
+        onCartClick={handleCartClick} 
+        isAdmin={false} 
+        tableNumber={table?.name || tableNumber}
+      />
       
-      {/* Cafe Header */}
-      {cafe && (
-        <div className="container mx-auto px-4 py-8">
-          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-6">
-                {cafe.logo_url && (
-                  <img src={cafe.logo_url} alt={cafe.name} className="w-20 h-20 rounded-xl object-cover shadow-md" />
-                )}
-                <div>
-                  <h1 className="text-3xl font-bold text-gray-900">{cafe.name}</h1>
-                  {cafe.description && (
-                    <p className="text-muted-foreground mt-1">{cafe.description}</p>
+      <div className="flex-1 lg:ml-[280px]">
+        {/* Cafe Header */}
+        {cafe && (
+          <div className="container mx-auto px-4 lg:px-6 xl:px-8 py-8">
+            <div className="bg-card rounded-card shadow-sm p-6 mb-8 border-t-2 border-dashed border-border">
+              <div className="flex items-center justify-between">
+                <div className="flex items-center gap-6">
+                  {cafe.logo_url && (
+                    <img src={cafe.logo_url} alt={cafe.name} className="w-20 h-20 rounded-card object-cover shadow-sm" />
                   )}
-                </div>
-              </div>
-              <Button
-                variant="outline"
-                onClick={() => router.push(`/${cafeSlug}/${tableNumber}/history?cafe_id=${cafeId}`)}
-                className="gap-2 shadow-sm hover:shadow-md transition-shadow"
-              >
-                📜 Sipariş Geçmişi
-              </Button>
-            </div>
-          </div>
-        </div>
-      )}
-
-      {/* Horizontal Category Scroll Bar */}
-      <div className="sticky top-16 z-40 bg-background border-b">
-        <div className="container mx-auto px-4 py-4">
-          <div className="flex gap-3 overflow-x-auto pb-2 scrollbar-hide">
-            {categoriesLoading ? (
-              <>
-                {[1, 2, 3, 4, 5].map((i) => (
-                  <Skeleton key={i} className="h-16 w-32 flex-shrink-0 rounded-lg" />
-                ))}
-              </>
-            ) : categoriesError ? (
-              <div className="text-destructive text-sm">{categoriesError}</div>
-            ) : categories.length === 0 ? (
-              <div className="text-muted-foreground text-sm">Kategori bulunmuyor</div>
-            ) : (
-              <>
-                <button
-                  onClick={() => { setSelectedCategoryId(null); setFilterType('all'); }}
-                  className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                    selectedCategoryId === null && filterType === 'all'
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                >
-                  <span className="text-xl">🍽️</span>
-                  <span className="font-medium">Tümü</span>
-                </button>
-                <button
-                  onClick={() => { setSelectedCategoryId(null); setFilterType('featured'); }}
-                  className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                    filterType === 'featured'
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                >
-                  <span className="text-xl">⭐</span>
-                  <span className="font-medium">Öne Çıkanlar</span>
-                </button>
-                <button
-                  onClick={() => { setSelectedCategoryId(null); setFilterType('today'); }}
-                  className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                    filterType === 'today'
-                      ? 'border-primary bg-primary text-primary-foreground'
-                      : 'border-border hover:border-primary/50'
-                  }`}
-                >
-                  <span className="text-xl">🌟</span>
-                  <span className="font-medium">Bugünün Önerisi</span>
-                </button>
-                {categories.map((category) => (
-                  <button
-                    key={category.id}
-                    onClick={() => { setSelectedCategoryId(category.id); setFilterType('all'); }}
-                    className={`flex-shrink-0 px-6 py-3 rounded-lg border-2 transition-all flex items-center gap-2 ${
-                      selectedCategoryId === category.id && filterType === 'all'
-                        ? 'border-primary bg-primary text-primary-foreground'
-                        : 'border-border hover:border-primary/50'
-                    }`}
-                    style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined } : {}}
-                  >
-                    <span className="text-xl">{category.icon || '📂'}</span>
-                    <span className="font-medium">{category.name}</span>
-                  </button>
-                ))}
-              </>
-            )}
-          </div>
-        </div>
-      </div>
-
-      {/* Campaigns Carousel Banner */}
-      {campaigns.length > 0 && (
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
-            {campaigns.map((campaign) => (
-              <div
-                key={campaign.id}
-                className="flex-shrink-0 w-80 bg-gradient-to-br from-primary/20 to-primary/5 rounded-2xl p-6 border-2 border-primary/30 hover:border-primary/50 transition-all shadow-lg hover:shadow-xl"
-              >
-                <div className="flex items-start gap-4">
-                  <div className="text-5xl">{campaign.icon}</div>
-                  <div className="flex-1">
-                    <h3 className="text-lg font-bold text-primary mb-1">{campaign.title}</h3>
-                    {campaign.description && (
-                      <p className="text-sm text-muted-foreground">{campaign.description}</p>
+                  <div>
+                    <h1 className="text-3xl font-heading font-medium text-foreground">{cafe.name}</h1>
+                    {cafe.description && (
+                      <p className="text-muted mt-1">{cafe.description}</p>
                     )}
                   </div>
                 </div>
-                {campaign.image_url && (
-                  <img
-                    src={campaign.image_url}
-                    alt={campaign.title}
-                    className="w-full h-32 object-cover rounded-xl mt-4 shadow-md"
-                  />
-                )}
+                <Button
+                  variant="outline"
+                  onClick={() => router.push(`/${cafeSlug}/${tableNumber}/history?cafe_id=${cafeId}`)}
+                  className="gap-2 shadow-sm hover:shadow-md rounded-button"
+                >
+                  📜 Sipariş Geçmişi
+                </Button>
               </div>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Featured Products Hero Grid */}
-      {featuredProducts.length > 0 && (
-        <div className="container mx-auto px-4 py-8 bg-gradient-to-b from-primary/5 to-background">
-          <div className="mb-6">
-            <h2 className="text-3xl font-bold mb-2">⭐ Günün Önerileri</h2>
-            <p className="text-muted-foreground">Şefin seçimleri ve haftanın popüleri</p>
-          </div>
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {featuredProducts.map((product) => (
-              <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all border-2 border-primary/20 rounded-2xl">
-                <div className="aspect-video bg-gradient-to-br from-primary/10 to-primary/5 relative overflow-hidden">
-                  {product.image_url ? (
-                    <img
-                      src={product.image_url}
-                      alt={product.name}
-                      className="w-full h-full object-cover"
-                    />
-                  ) : (
-                    <div className="w-full h-full flex items-center justify-center text-6xl">🍽️</div>
-                  )}
-                  <Badge className="absolute top-3 right-3 bg-primary">⭐ Öne Çıkan</Badge>
-                </div>
-                <CardHeader className="pb-3">
-                  <CardTitle className="text-xl">{product.name}</CardTitle>
-                  {product.description && (
-                    <CardDescription className="line-clamp-2">{product.description}</CardDescription>
-                  )}
-                </CardHeader>
-                <CardContent>
-                  <div className="flex items-center justify-between">
-                    <span className="text-3xl font-bold text-primary">{product.price.toFixed(2)} ₺</span>
-                    <Button
-                      onClick={() => handleAddToCart(product)}
-                      disabled={!product.is_available}
-                      size="lg"
-                      className="bg-primary hover:bg-primary/90"
-                    >
-                      + Sepete Ekle
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        </div>
-      )}
-
-      {/* Products Grid */}
-      <div className="container mx-auto px-4 py-8">
-        {productsLoading ? (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <Card key={i} className="rounded-2xl">
-                <Skeleton className="aspect-video w-full rounded-t-2xl" />
-                <CardHeader>
-                  <Skeleton className="h-6 w-3/4" />
-                  <Skeleton className="h-4 w-1/2" />
-                </CardHeader>
-                <CardContent>
-                  <Skeleton className="h-10 w-full rounded-xl" />
-                </CardContent>
-              </Card>
-            ))}
-          </div>
-        ) : productsError ? (
-          <Card className="border-destructive rounded-2xl">
-            <CardContent className="pt-6">
-              <p className="text-destructive">{productsError}</p>
-            </CardContent>
-          </Card>
-        ) : filteredProducts.length === 0 ? (
-          <Card className="max-w-md mx-auto rounded-2xl shadow-lg">
-            <CardContent className="pt-12 text-center">
-              <div className="text-6xl mb-4">🍔</div>
-              <h3 className="text-xl font-semibold mb-2">Kafemize Hoş Geldiniz!</h3>
-              <p className="text-muted-foreground">Menü şu anda hazırlanıyor. Lütfen daha sonra tekrar kontrol edin.</p>
-            </CardContent>
-          </Card>
-        ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
-            {filteredProducts.map((product) => (
-              <ProductCard
-                key={product.id}
-                product={product}
-                onAddToCart={handleAddToCart}
-              />
-            ))}
+            </div>
           </div>
         )}
-      </div>
 
-      {/* Checkout Modal */}
-      <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
-        <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle className="text-2xl">Sepet Özeti</DialogTitle>
-            <DialogDescription>Siparişinizi gözden geçirin ve onaylayın</DialogDescription>
-          </DialogHeader>
-
-          {cart.length === 0 ? (
-            <div className="text-center py-12">
-              <div className="text-6xl mb-4">🛒</div>
-              <p className="text-muted-foreground text-lg">Sepetiniz boş</p>
+        {/* Horizontal Category Scroll Bar */}
+        <div className="sticky top-0 z-40 bg-background border-b border-border">
+          <div className="container mx-auto px-4 lg:px-6 xl:px-8 py-6">
+            <div className="flex gap-4 overflow-x-auto pb-2 scrollbar-hide">
+              {categoriesLoading ? (
+                <>
+                  {[1, 2, 3, 4, 5].map((i) => (
+                    <Skeleton key={i} className="h-16 w-32 flex-shrink-0 rounded-button" />
+                  ))}
+                </>
+              ) : categoriesError ? (
+                <div className="text-destructive text-sm">{categoriesError}</div>
+              ) : categories.length === 0 ? (
+                <div className="text-muted-foreground text-sm">Kategori bulunmuyor</div>
+              ) : (
+                <>
+                  <button
+                    onClick={() => { setSelectedCategoryId(null); setFilterType('all'); }}
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                      selectedCategoryId === null && filterType === 'all'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-card text-foreground hover:bg-card/80'
+                    }`}
+                  >
+                    <span className="text-xl">🍽️</span>
+                    <span className="font-medium">Tümü</span>
+                  </button>
+                  <button
+                    onClick={() => { setSelectedCategoryId(null); setFilterType('featured'); }}
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                      filterType === 'featured'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-card text-foreground hover:bg-card/80'
+                    }`}
+                  >
+                    <span className="text-xl">⭐</span>
+                    <span className="font-medium">Öne Çıkanlar</span>
+                  </button>
+                  <button
+                    onClick={() => { setSelectedCategoryId(null); setFilterType('today'); }}
+                    className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                      filterType === 'today'
+                        ? 'bg-primary text-primary-foreground'
+                        : 'bg-card text-foreground hover:bg-card/80'
+                    }`}
+                  >
+                    <span className="text-xl">📅</span>
+                    <span className="font-medium">Bugünün Önerisi</span>
+                  </button>
+                  {categories.map((category) => (
+                    <button
+                      key={category.id}
+                      onClick={() => { setSelectedCategoryId(category.id); setFilterType('all'); }}
+                      className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm ${
+                        selectedCategoryId === category.id && filterType === 'all'
+                          ? 'bg-primary text-primary-foreground'
+                          : 'bg-card text-foreground hover:bg-card/80'
+                      }`}
+                      style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined } : {}}
+                    >
+                      <span className="text-xl">{category.icon || '📂'}</span>
+                      <span className="font-medium">{category.name}</span>
+                    </button>
+                  ))}
+                </>
+              )}
             </div>
-          ) : (
-            <>
-              <div className="space-y-4 mb-6">
-                {cart.map((item) => (
-                  <div key={item.id} className="flex items-center gap-4 p-4 bg-muted rounded-lg">
+          </div>
+        </div>
+
+        {/* Campaigns Carousel Banner */}
+        {campaigns.length > 0 && (
+          <div className="container mx-auto px-4 lg:px-6 xl:px-8 py-8">
+            <div className="flex gap-6 overflow-x-auto pb-2 scrollbar-hide">
+              {campaigns.map((campaign) => (
+                <div
+                  key={campaign.id}
+                  className="flex-shrink-0 w-80 bg-card rounded-card shadow-sm p-6 border-t-2 border-dashed border-border hover:shadow-md transition-all"
+                >
+                  <div className="flex items-start gap-4">
+                    <div className="text-5xl">{campaign.icon}</div>
                     <div className="flex-1">
-                      <h4 className="font-semibold">{item.name}</h4>
-                      <p className="text-sm text-muted-foreground">{item.price.toFixed(2)} ₺</p>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => updateQuantity(item.id, Math.max(0, item.quantity - 1))}
-                        disabled={item.quantity <= 1}
-                      >
-                        -
-                      </Button>
-                      <span className="w-8 text-center font-medium">{item.quantity}</span>
-                      <Button
-                        variant="outline"
-                        size="icon"
-                        onClick={() => updateQuantity(item.id, item.quantity + 1)}
-                      >
-                        +
-                      </Button>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-primary">{(item.price * item.quantity).toFixed(2)} ₺</p>
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => removeFromCart(item.id)}
-                        className="text-destructive hover:text-destructive"
-                      >
-                        Sil
-                      </Button>
+                      <h3 className="text-lg font-heading font-medium text-foreground mb-1">{campaign.title}</h3>
+                      {campaign.description && (
+                        <p className="text-sm text-muted">{campaign.description}</p>
+                      )}
                     </div>
                   </div>
-                ))}
-              </div>
+                  {campaign.image_url && (
+                    <img
+                      src={campaign.image_url}
+                      alt={campaign.title}
+                      className="w-full h-32 object-cover rounded-card mt-4 shadow-sm"
+                    />
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
 
-              <div className="border-t pt-6 space-y-4">
-                <div>
-                  <Label htmlFor="special-requests">Mutfak Notu / Özel İstek</Label>
-                  <Input
-                    id="special-requests"
-                    placeholder="Örn: Limonlu olsun, acısı az olsun..."
-                    value={specialRequests}
-                    onChange={(e) => setSpecialRequests(e.target.value)}
-                    className="mt-2"
-                  />
+        {/* Featured Products Hero Grid */}
+        {featuredProducts.length > 0 && (
+          <div className="container mx-auto px-4 lg:px-6 xl:px-8 py-8">
+            <div className="mb-8">
+              <h2 className="text-3xl font-heading font-medium mb-2">⭐ Günün Önerileri</h2>
+              <p className="text-muted">Şefin seçimleri ve haftanın popüleri</p>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {featuredProducts.map((product) => (
+                <Card key={product.id} className="overflow-hidden hover:shadow-md transition-all rounded-card shadow-sm">
+                  <div className="aspect-video bg-muted relative overflow-hidden">
+                    {product.image_url ? (
+                      <img
+                        src={product.image_url}
+                        alt={product.name}
+                        className="w-full h-full object-cover"
+                      />
+                    ) : (
+                      <div className="w-full h-full flex items-center justify-center text-6xl">🍽️</div>
+                    )}
+                    <Badge className="absolute top-3 right-3 bg-primary rounded-pill">⭐ Öne Çıkan</Badge>
+                  </div>
+                  <CardHeader className="pb-3">
+                    <CardTitle className="text-xl font-heading font-medium">{product.name}</CardTitle>
+                    {product.description && (
+                      <CardDescription className="line-clamp-2 text-muted">{product.description}</CardDescription>
+                    )}
+                  </CardHeader>
+                  <CardContent>
+                    <div className="flex items-center justify-between">
+                      <span className="text-3xl font-heading font-medium text-foreground font-mono">{product.price.toFixed(2)} ₺</span>
+                      <Button
+                        onClick={() => handleAddToCart(product)}
+                        disabled={!product.is_available}
+                        size="lg"
+                        className="bg-primary hover:bg-primary/90 rounded-button"
+                      >
+                        + Sepete Ekle
+                      </Button>
+                    </div>
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {/* Products Grid */}
+        <div className="container mx-auto px-4 lg:px-6 xl:px-8 py-8">
+          {productsLoading ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
+                <Card key={i} className="rounded-card shadow-sm">
+                  <Skeleton className="aspect-video w-full rounded-t-card" />
+                  <CardHeader>
+                    <Skeleton className="h-6 w-3/4" />
+                    <Skeleton className="h-4 w-1/2" />
+                  </CardHeader>
+                  <CardContent>
+                    <Skeleton className="h-10 w-full rounded-button" />
+                  </CardContent>
+                </Card>
+              ))}
+            </div>
+          ) : productsError ? (
+            <Card className="border-destructive rounded-card shadow-sm">
+              <CardContent className="pt-6">
+                <p className="text-destructive">{productsError}</p>
+              </CardContent>
+            </Card>
+          ) : filteredProducts.length === 0 ? (
+            <Card className="max-w-md mx-auto rounded-card shadow-sm">
+              <CardContent className="pt-12 text-center">
+                <div className="text-6xl mb-4">🍔</div>
+                <h3 className="text-xl font-heading font-medium mb-2">Kafemize Hoş Geldiniz!</h3>
+                <p className="text-muted">Menü şu anda hazırlanıyor. Lütfen daha sonra tekrar kontrol edin.</p>
+              </CardContent>
+            </Card>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
+              {filteredProducts.map((product) => (
+                <ProductCard
+                  key={product.id}
+                  product={product}
+                  onAddToCart={handleAddToCart}
+                />
+              ))}
+            </div>
+          )}
+        </div>
+
+        {/* Checkout Modal */}
+        <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-card">
+            <DialogHeader>
+              <DialogTitle className="text-2xl font-heading font-medium">Sepet Özeti</DialogTitle>
+              <DialogDescription className="text-muted">Siparişinizi gözden geçirin ve onaylayın</DialogDescription>
+            </DialogHeader>
+
+            {cart.length === 0 ? (
+              <div className="text-center py-12">
+                <div className="text-6xl mb-4">🛒</div>
+                <p className="text-muted text-lg">Sepetiniz boş</p>
+              </div>
+            ) : (
+              <>
+                <div className="space-y-4 mb-6">
+                  {cart.map((item) => (
+                    <div key={item.id} className="flex items-center gap-4 p-4 bg-card rounded-card shadow-sm border-t-2 border-dashed border-border">
+                      <div className="flex-1">
+                        <h4 className="font-heading font-medium">{item.name}</h4>
+                        <p className="text-sm text-muted font-mono">{item.price.toFixed(2)} ₺</p>
+                      </div>
+                      <div className="flex items-center gap-2">
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => updateQuantity(item.id, Math.max(0, item.quantity - 1))}
+                          disabled={item.quantity <= 1}
+                          className="rounded-button"
+                        >
+                          -
+                        </Button>
+                        <span className="w-8 text-center font-medium font-mono">{item.quantity}</span>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          onClick={() => updateQuantity(item.id, item.quantity + 1)}
+                          className="rounded-button"
+                        >
+                          +
+                        </Button>
+                      </div>
+                      <div className="text-right">
+                        <p className="font-heading font-medium text-foreground font-mono">{(item.price * item.quantity).toFixed(2)} ₺</p>
+                        <Button
+                          variant="ghost"
+                          size="sm"
+                          onClick={() => removeFromCart(item.id)}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          Sil
+                        </Button>
+                      </div>
+                    </div>
+                  ))}
                 </div>
 
-                <div>
-                  <Label htmlFor="coupon-code">İndirim Kuponu</Label>
-                  <div className="flex gap-2 mt-2">
+                <div className="border-t border-border pt-6 space-y-4">
+                  <div>
+                    <Label htmlFor="special-requests" className="text-muted uppercase tracking-wider text-xs">Mutfak Notu / Özel İstek</Label>
                     <Input
-                      id="coupon-code"
-                      placeholder="Kupon kodunu girin"
-                      value={couponCode}
-                      onChange={(e) => setCouponCode(e.target.value)}
-                      disabled={!!appliedCoupon}
+                      id="special-requests"
+                      placeholder="Örn: Limonlu olsun, acısı az olsun..."
+                      value={specialRequests}
+                      onChange={(e) => setSpecialRequests(e.target.value)}
+                      className="mt-2 rounded-button"
                     />
-                    {appliedCoupon ? (
-                      <Button
-                        variant="outline"
-                        onClick={handleRemoveCoupon}
-                        className="text-destructive"
-                      >
-                        Kaldır
-                      </Button>
-                    ) : (
-                      <Button
-                        variant="outline"
-                        onClick={handleApplyCoupon}
-                      >
-                        Uygula
-                      </Button>
+                  </div>
+
+                  <div>
+                    <Label htmlFor="coupon-code" className="text-muted uppercase tracking-wider text-xs">İndirim Kuponu</Label>
+                    <div className="flex gap-2 mt-2">
+                      <Input
+                        id="coupon-code"
+                        placeholder="Kupon kodunu girin"
+                        value={couponCode}
+                        onChange={(e) => setCouponCode(e.target.value)}
+                        disabled={!!appliedCoupon}
+                        className="rounded-button"
+                      />
+                      {appliedCoupon ? (
+                        <Button
+                          variant="outline"
+                          onClick={handleRemoveCoupon}
+                          className="text-destructive rounded-button"
+                        >
+                          Kaldır
+                        </Button>
+                      ) : (
+                        <Button
+                          variant="outline"
+                          onClick={handleApplyCoupon}
+                          className="rounded-button"
+                        >
+                          Uygula
+                        </Button>
+                      )}
+                    </div>
+                    {appliedCoupon && (
+                      <div className="mt-2 text-sm text-success font-medium">
+                        ✓ {appliedCoupon.code} kuponu uygulandı (-{couponDiscount.toFixed(2)} ₺)
+                      </div>
                     )}
                   </div>
-                  {appliedCoupon && (
-                    <div className="mt-2 text-sm text-green-600 font-medium">
-                      ✓ {appliedCoupon.code} kuponu uygulandı (-{couponDiscount.toFixed(2)} ₺)
+
+                  <div className="border-t border-border pt-4 space-y-3">
+                    <div className="flex justify-between text-muted">
+                      <span>Ara Toplam</span>
+                      <span className="font-mono">{subtotal.toFixed(2)} ₺</span>
                     </div>
-                  )}
-                </div>
-
-                <div className="border-t pt-4 space-y-3">
-                <div className="flex justify-between text-muted-foreground">
-                  <span>Ara Toplam</span>
-                  <span>{subtotal.toFixed(2)} ₺</span>
-                </div>
-                {cafe?.show_tax && (
-                  <div className="flex justify-between text-muted-foreground">
-                    <span>KDV (%{((cafe?.tax_rate || 0.18) * 100).toFixed(0)})</span>
-                    <span>{tax.toFixed(2)} ₺</span>
+                    {cafe?.show_tax && (
+                      <div className="flex justify-between text-muted">
+                        <span>KDV (%{((cafe?.tax_rate || 0.18) * 100).toFixed(0)})</span>
+                        <span className="font-mono">{tax.toFixed(2)} ₺</span>
+                      </div>
+                    )}
+                    <div className="flex justify-between text-xl font-heading font-medium">
+                      <span>Toplam</span>
+                      <span className="text-foreground font-mono">{total.toFixed(2)} ₺</span>
+                    </div>
                   </div>
-                )}
-                <div className="flex justify-between text-xl font-bold">
-                  <span>Toplam</span>
-                  <span className="text-primary">{total.toFixed(2)} ₺</span>
                 </div>
-                </div>
-              </div>
 
-              <DialogFooter className="pt-6">
-                <Button
-                  onClick={handleCheckout}
-                  disabled={isSubmitting}
-                  className="w-full bg-primary hover:bg-primary/90 text-lg py-6"
-                >
-                  {isSubmitting ? (
-                    <>
-                      <div className="animate-spin rounded-full h-5 w-5 border-b-2 border-white mr-2" />
-                      Sipariş Gönderiliyor...
-                    </>
-                  ) : (
-                    "Siparişi Onayla ve Gönder"
-                  )}
-                </Button>
-              </DialogFooter>
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
+                <DialogFooter className="pt-6">
+                  <Button
+                    onClick={handleCheckout}
+                    disabled={isSubmitting}
+                    className="bg-primary hover:bg-primary/90 rounded-button w-full"
+                    size="lg"
+                  >
+                    {isSubmitting ? 'İşleniyor...' : 'Siparişi Tamamla'}
+                  </Button>
+                </DialogFooter>
+              </>
+            )}
+          </DialogContent>
+        </Dialog>
 
-      {/* Floating Service Call Buttons */}
-      {cafeId && tableId && (
-        <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
-          <Button
-            onClick={handleCallGarson}
-            className="w-14 h-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 flex items-center justify-center text-2xl"
-            title="Garson Çağır"
-          >
-            🧑‍🍳
-          </Button>
-          <Button
-            onClick={() => setBillModalOpen(true)}
-            className="w-14 h-14 rounded-full shadow-lg bg-secondary hover:bg-secondary/90 flex items-center justify-center text-2xl"
-            title="Hesap İste"
-          >
-            💳
-          </Button>
-        </div>
-      )}
-
-      {/* Bill Request Modal */}
-      <Dialog open={billModalOpen} onOpenChange={setBillModalOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Hesap İste</DialogTitle>
-            <DialogDescription>Ödeme yöntemini seçin</DialogDescription>
-          </DialogHeader>
-          <div className="space-y-3">
+        {/* Floating Service Call Buttons */}
+        {cafeId && tableId && (
+          <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
             <Button
-              onClick={() => handleRequestBill('hesap_nakit')}
-              className="w-full"
-              variant="outline"
+              onClick={handleCallGarson}
+              className="w-14 h-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 flex items-center justify-center text-2xl"
+              title="Garson Çağır"
             >
-              💵 Nakit
+              🧑‍🍳
             </Button>
             <Button
-              onClick={() => handleRequestBill('hesap_kart')}
-              className="w-full"
-              variant="outline"
+              onClick={() => setBillModalOpen(true)}
+              className="w-14 h-14 rounded-full shadow-lg bg-secondary hover:bg-secondary/90 flex items-center justify-center text-2xl"
+              title="Hesap İste"
             >
-              💳 Kredi Kartı
+              💳
             </Button>
           </div>
-        </DialogContent>
-      </Dialog>
+        )}
+
+        {/* Bill Request Modal */}
+        <Dialog open={billModalOpen} onOpenChange={setBillModalOpen}>
+          <DialogContent>
+            <DialogHeader>
+              <DialogTitle>Hesap İste</DialogTitle>
+              <DialogDescription>Ödeme yöntemini seçin</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-3">
+              <Button
+                onClick={() => handleRequestBill('hesap_nakit')}
+                className="w-full"
+                variant="outline"
+              >
+                💵 Nakit
+              </Button>
+              <Button
+                onClick={() => handleRequestBill('hesap_kart')}
+                className="w-full"
+                variant="outline"
+              >
+                💳 Kredi Kartı
+              </Button>
+            </div>
+          </DialogContent>
+        </Dialog>
+      </div>
     </div>
   );
 }
