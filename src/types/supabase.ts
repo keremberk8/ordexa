@@ -30,6 +30,7 @@ export type Database = {
           name: string
           phone: string | null
           settings: Json
+          show_tax: boolean
           slug: string
           tax_rate: number
           updated_at: string
@@ -49,6 +50,7 @@ export type Database = {
           name: string
           phone?: string | null
           settings?: Json
+          show_tax?: boolean
           slug: string
           tax_rate?: number
           updated_at?: string
@@ -68,6 +70,7 @@ export type Database = {
           name?: string
           phone?: string | null
           settings?: Json
+          show_tax?: boolean
           slug?: string
           tax_rate?: number
           updated_at?: string

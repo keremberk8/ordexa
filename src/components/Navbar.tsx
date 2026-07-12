@@ -30,9 +30,9 @@ export function Navbar({ cartCount = 0, onCartClick, isAdmin = false, tableNumbe
             <Link href="/" className="flex items-center space-x-2">
               <div className="flex items-center gap-2">
                 <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                  <span className="text-white font-bold text-lg">A</span>
+                  <span className="text-white font-bold text-lg">O</span>
                 </div>
-                <span className="text-2xl font-bold text-foreground">Adisyo Pro</span>
+                <span className="text-2xl font-bold text-foreground">Ordexa</span>
               </div>
             </Link>
             <div className="hidden sm:block">
@@ -46,8 +46,8 @@ export function Navbar({ cartCount = 0, onCartClick, isAdmin = false, tableNumbe
             {isAdmin && isLoggedIn ? (
               <>
                 <Link href="/admin/menu">
-                  <Button 
-                    variant={pathname === "/admin/menu" ? "default" : "ghost"} 
+                  <Button
+                    variant={pathname === "/admin/menu" ? "default" : "ghost"}
                     size="sm"
                     className={pathname === "/admin/menu" ? "bg-primary" : ""}
                   >
@@ -55,16 +55,16 @@ export function Navbar({ cartCount = 0, onCartClick, isAdmin = false, tableNumbe
                   </Button>
                 </Link>
                 <Link href="/admin/orders">
-                  <Button 
-                    variant={pathname === "/admin/orders" ? "default" : "ghost"} 
+                  <Button
+                    variant={pathname === "/admin/orders" ? "default" : "ghost"}
                     size="sm"
                     className={pathname === "/admin/orders" ? "bg-primary" : ""}
                   >
                     Siparişler
                   </Button>
                 </Link>
-                <Button 
-                  variant="outline" 
+                <Button
+                  variant="outline"
                   size="sm"
                   onClick={handleLogout}
                   className="gap-2"
@@ -73,7 +73,7 @@ export function Navbar({ cartCount = 0, onCartClick, isAdmin = false, tableNumbe
                 </Button>
               </>
             ) : (
-              <Button 
+              <Button
                 onClick={onCartClick}
                 size="lg"
                 className="bg-primary hover:bg-primary/90"

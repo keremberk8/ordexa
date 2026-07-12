@@ -349,3 +349,36 @@ export async function softDeleteCategoryForCafe(cafeId: string, categoryId: stri
     return { ok: false, error: serviceError };
   }
 }
+
+/**
+ * Create multiple categories for a cafe
+ */
+export async function createCategoriesBulkForCafe(cafeId: string, categories: string[]): Promise<ServiceResult<CategoryAdminSelect[]>> {
+  try {
+    const supabase = createClient();
+    
+    const createdCategories: CategoryAdminSelect[] = [];
+    
+    for (const categoryName of categories) {
+      const result = await createCategoryForCafe(cafeId, {
+        name: categoryName,
+        color: null,
+        icon: null,
+        sort_order: 0,
+      });
+      
+      if (result.ok) {
+        createdCategories.push(result.data);
+      }
+    }
+    
+    return { ok: true, data: createdCategories };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}

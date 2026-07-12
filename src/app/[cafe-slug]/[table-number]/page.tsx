@@ -26,7 +26,7 @@ export const dynamic = 'force-dynamic';
 
 function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void }) {
   return (
-    <Card className={`overflow-hidden transition-all hover:shadow-lg ${!product.is_available ? 'opacity-60' : ''}`}>
+    <Card className={`overflow-hidden transition-all hover:shadow-xl rounded-2xl ${!product.is_available ? 'opacity-60' : ''}`}>
       <div className="aspect-video bg-muted relative overflow-hidden">
         {product.image_url ? (
           <img
@@ -39,7 +39,7 @@ function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, o
         )}
         {!product.is_available && (
           <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <Badge className="bg-destructive text-white text-lg px-4 py-2">Tükendi</Badge>
+            <Badge className="bg-destructive text-white text-lg px-4 py-2 rounded-xl">Tükendi</Badge>
           </div>
         )}
       </div>
@@ -186,8 +186,11 @@ function CafeMenuContent() {
     if (filterType === 'featured') {
       products = products.filter(p => p.is_featured && p.is_available);
     } else if (filterType === 'today') {
+      // Bugünün önerisi için farklı bir mantık eklenebilir
+      // Şimdilik öne çıkan ürünleri kullanıyoruz
       products = products.filter(p => p.is_featured && p.is_available);
     }
+    // 'all' durumunda tüm ürünleri göster (kategori filtresi hariç)
 
     return products;
   })();
@@ -326,8 +329,8 @@ function CafeMenuContent() {
   };
 
   const subtotal = cartTotal;
-  const tax = subtotal * (cafe?.tax_rate || 0.18);
-  const total = subtotal + tax;
+  const tax = cafe?.show_tax ? subtotal * (cafe?.tax_rate || 0.18) : 0;
+  const total = cafe?.show_tax ? subtotal + tax - couponDiscount : subtotal - couponDiscount;
 
   if (loading) {
     return (
@@ -355,31 +358,33 @@ function CafeMenuContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background">
+    <div className="min-h-screen bg-gradient-to-b from-background to-muted/20">
       <Navbar cartCount={cartCount} onCartClick={handleCartClick} isAdmin={false} tableNumber={table?.name || tableNumber} />
       
       {/* Cafe Header */}
       {cafe && (
-        <div className="container mx-auto px-4 py-6">
-          <div className="flex items-center justify-between mb-6">
-            <div className="flex items-center gap-4">
-              {cafe.logo_url && (
-                <img src={cafe.logo_url} alt={cafe.name} className="w-16 h-16 rounded-lg object-cover" />
-              )}
-              <div>
-                <h1 className="text-2xl font-bold">{cafe.name}</h1>
-                {cafe.description && (
-                  <p className="text-muted-foreground">{cafe.description}</p>
+        <div className="container mx-auto px-4 py-8">
+          <div className="bg-white rounded-2xl shadow-lg p-6 mb-8">
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-6">
+                {cafe.logo_url && (
+                  <img src={cafe.logo_url} alt={cafe.name} className="w-20 h-20 rounded-xl object-cover shadow-md" />
                 )}
+                <div>
+                  <h1 className="text-3xl font-bold text-gray-900">{cafe.name}</h1>
+                  {cafe.description && (
+                    <p className="text-muted-foreground mt-1">{cafe.description}</p>
+                  )}
+                </div>
               </div>
+              <Button
+                variant="outline"
+                onClick={() => router.push(`/${cafeSlug}/${tableNumber}/history?cafe_id=${cafeId}`)}
+                className="gap-2 shadow-sm hover:shadow-md transition-shadow"
+              >
+                📜 Sipariş Geçmişi
+              </Button>
             </div>
-            <Button
-              variant="outline"
-              onClick={() => router.push(`/${cafeSlug}/${tableNumber}/history?cafe_id=${cafeId}`)}
-              className="gap-2"
-            >
-              📜 Sipariş Geçmişi
-            </Button>
           </div>
         </div>
       )}
@@ -461,7 +466,7 @@ function CafeMenuContent() {
             {campaigns.map((campaign) => (
               <div
                 key={campaign.id}
-                className="flex-shrink-0 w-80 bg-gradient-to-br from-primary/20 to-primary/5 rounded-xl p-6 border-2 border-primary/30 hover:border-primary/50 transition-all"
+                className="flex-shrink-0 w-80 bg-gradient-to-br from-primary/20 to-primary/5 rounded-2xl p-6 border-2 border-primary/30 hover:border-primary/50 transition-all shadow-lg hover:shadow-xl"
               >
                 <div className="flex items-start gap-4">
                   <div className="text-5xl">{campaign.icon}</div>
@@ -476,7 +481,7 @@ function CafeMenuContent() {
                   <img
                     src={campaign.image_url}
                     alt={campaign.title}
-                    className="w-full h-32 object-cover rounded-lg mt-4"
+                    className="w-full h-32 object-cover rounded-xl mt-4 shadow-md"
                   />
                 )}
               </div>
@@ -489,12 +494,12 @@ function CafeMenuContent() {
       {featuredProducts.length > 0 && (
         <div className="container mx-auto px-4 py-8 bg-gradient-to-b from-primary/5 to-background">
           <div className="mb-6">
-            <h2 className="text-2xl font-bold mb-2">⭐ Günün Önerileri</h2>
+            <h2 className="text-3xl font-bold mb-2">⭐ Günün Önerileri</h2>
             <p className="text-muted-foreground">Şefin seçimleri ve haftanın popüleri</p>
           </div>
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
             {featuredProducts.map((product) => (
-              <Card key={product.id} className="overflow-hidden hover:shadow-lg transition-all border-2 border-primary/20">
+              <Card key={product.id} className="overflow-hidden hover:shadow-xl transition-all border-2 border-primary/20 rounded-2xl">
                 <div className="aspect-video bg-gradient-to-br from-primary/10 to-primary/5 relative overflow-hidden">
                   {product.image_url ? (
                     <img
@@ -537,26 +542,26 @@ function CafeMenuContent() {
         {productsLoading ? (
           <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 gap-6">
             {[1, 2, 3, 4, 5, 6, 7, 8].map((i) => (
-              <Card key={i}>
-                <Skeleton className="aspect-video w-full" />
+              <Card key={i} className="rounded-2xl">
+                <Skeleton className="aspect-video w-full rounded-t-2xl" />
                 <CardHeader>
                   <Skeleton className="h-6 w-3/4" />
                   <Skeleton className="h-4 w-1/2" />
                 </CardHeader>
                 <CardContent>
-                  <Skeleton className="h-10 w-full" />
+                  <Skeleton className="h-10 w-full rounded-xl" />
                 </CardContent>
               </Card>
             ))}
           </div>
         ) : productsError ? (
-          <Card className="border-destructive">
+          <Card className="border-destructive rounded-2xl">
             <CardContent className="pt-6">
               <p className="text-destructive">{productsError}</p>
             </CardContent>
           </Card>
         ) : filteredProducts.length === 0 ? (
-          <Card className="max-w-md mx-auto">
+          <Card className="max-w-md mx-auto rounded-2xl shadow-lg">
             <CardContent className="pt-12 text-center">
               <div className="text-6xl mb-4">🍔</div>
               <h3 className="text-xl font-semibold mb-2">Kafemize Hoş Geldiniz!</h3>
@@ -682,10 +687,12 @@ function CafeMenuContent() {
                   <span>Ara Toplam</span>
                   <span>{subtotal.toFixed(2)} ₺</span>
                 </div>
-                <div className="flex justify-between text-muted-foreground">
-                  <span>KDV (%{((cafe?.tax_rate || 0.18) * 100).toFixed(0)})</span>
-                  <span>{tax.toFixed(2)} ₺</span>
-                </div>
+                {cafe?.show_tax && (
+                  <div className="flex justify-between text-muted-foreground">
+                    <span>KDV (%{((cafe?.tax_rate || 0.18) * 100).toFixed(0)})</span>
+                    <span>{tax.toFixed(2)} ₺</span>
+                  </div>
+                )}
                 <div className="flex justify-between text-xl font-bold">
                   <span>Toplam</span>
                   <span className="text-primary">{total.toFixed(2)} ₺</span>

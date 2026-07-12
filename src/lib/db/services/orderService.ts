@@ -201,6 +201,7 @@ export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<Ord
         payment_method,
         payment_status,
         is_takeaway,
+        table_id,
         deleted_at,
         created_at,
         updated_at,
@@ -224,7 +225,21 @@ export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<Ord
         try {
           const { data: itemsData, error: itemsError } = await supabase
             .from('order_items')
-            .select('id, quantity, unit_price, total_price')
+            .select(`
+              id,
+              product_id,
+              quantity,
+              unit_price,
+              total_price,
+              special_instructions,
+              status,
+              product_department,
+              products!inner (
+                id,
+                name,
+                department
+              )
+            `)
             .eq('order_id', order.id);
 
           if (itemsError) {
@@ -235,12 +250,16 @@ export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<Ord
             };
           }
 
-          const items = (itemsData || []).map((item) => ({
+          const items = (itemsData || []).map((item: any) => ({
             id: item.id,
+            product_id: item.product_id,
             quantity: item.quantity,
             unit_price: item.unit_price,
             total_price: item.total_price,
-            product_name: 'Ürün',
+            product_name: item.products?.name || 'Ürün',
+            special_instructions: item.special_instructions,
+            status: item.status,
+            product_department: item.product_department,
           }));
 
           return {

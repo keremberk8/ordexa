@@ -1,0 +1,451 @@
+'use client';
+
+import React, { useState } from 'react';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, DialogTrigger } from '@/components/ui/dialog';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { Textarea } from '@/components/ui/textarea';
+import { Input } from '@/components/ui/input';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { Badge } from '@/components/ui/badge';
+import { Skeleton } from '@/components/ui/skeleton';
+import * as XLSX from 'xlsx';
+
+interface MenuImporterProps {
+  cafeId: string;
+  onImportComplete: () => void;
+}
+
+interface ParsedProduct {
+  id: string;
+  kategori: string;
+  urun: string;
+  fiyat: number;
+  departman: 'kitchen' | 'bar';
+}
+
+export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [activeTab, setActiveTab] = useState<'excel' | 'vision' | 'text'>('excel');
+  const [parsedProducts, setParsedProducts] = useState<ParsedProduct[]>([]);
+  const [isProcessing, setIsProcessing] = useState(false);
+  const [showConfirmation, setShowConfirmation] = useState(false);
+  
+  // Excel/CSV state
+  const [excelFile, setExcelFile] = useState<File | null>(null);
+  
+  // Vision state
+  const [visionFile, setVisionFile] = useState<File | null>(null);
+  
+  // Text state
+  const [textContent, setTextContent] = useState('');
+
+  const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setExcelFile(file);
+    setIsProcessing(true);
+
+    try {
+      const data = await file.arrayBuffer();
+      const workbook = XLSX.read(data, { type: 'array' });
+      const sheetName = workbook.SheetNames[0];
+      const sheet = workbook.Sheets[sheetName];
+      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+
+      // Parse Excel data (assuming columns: Ürün Adı, Fiyat, Kategori, Departman)
+      const products: ParsedProduct[] = [];
+      jsonData.slice(1).forEach((row, index) => {
+        if (row.length >= 2) {
+          const productName = row[0]?.toString() || '';
+          const price = parseFloat(row[1]?.toString()) || 0;
+          const category = row[2]?.toString() || 'Genel';
+          const department = row[3]?.toString()?.toLowerCase() === 'bar' ? 'bar' : 'kitchen';
+
+          if (productName && price > 0) {
+            products.push({
+              id: `temp-${index}`,
+              kategori: category,
+              urun: productName,
+              fiyat: price,
+              departman: department,
+            });
+          }
+        }
+      });
+
+      setParsedProducts(products);
+      setShowConfirmation(true);
+    } catch (error) {
+      console.error('Excel parsing error:', error);
+      alert('Dosya okuma hatası');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleVisionUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+
+    setVisionFile(file);
+    setIsProcessing(true);
+
+    try {
+      const formData = new FormData();
+      formData.append('file', file);
+
+      const response = await fetch('/api/menu-import/vision', {
+        method: 'POST',
+        body: formData,
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        const products: ParsedProduct[] = result.data.map((item: any, index: number) => ({
+          id: `temp-${index}`,
+          kategori: item.kategori || 'Genel',
+          urun: item.urun,
+          fiyat: item.fiyat,
+          departman: 'kitchen', // AI will determine this in production
+        }));
+
+        setParsedProducts(products);
+        setShowConfirmation(true);
+      } else {
+        alert('Görüntü işleme hatası');
+      }
+    } catch (error) {
+      console.error('Vision API error:', error);
+      alert('Görüntü işleme hatası');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleTextParse = () => {
+    setIsProcessing(true);
+
+    try {
+      // Smart text parsing logic
+      const lines = textContent.split('\n').filter(line => line.trim());
+      const products: ParsedProduct[] = [];
+
+      lines.forEach((line, index) => {
+        // Try to extract price from line
+        const priceMatch = line.match(/(\d+\.?\d*)\s*(?:TL|₺)?$/);
+        const price = priceMatch ? parseFloat(priceMatch[1]) : 0;
+        const productName = line.replace(/\d+\.?\d*\s*(?:TL|₺)?$/, '').trim();
+
+        if (productName && price > 0) {
+          // Simple category detection based on product name
+          let category = 'Genel';
+          const lowerName = productName.toLowerCase();
+
+          if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso')) {
+            category = 'Kahveler';
+          } else if (lowerName.includes('tatlı') || lowerName.includes('pasta') || lowerName.includes('cheesecake')) {
+            category = 'Tatlılar';
+          } else if (lowerName.includes('içecek') || lowerName.includes('su') || lowerName.includes('kola')) {
+            category = 'İçecekler';
+          } else if (lowerName.includes('yemek') || lowerName.includes('tost') || lowerName.includes('sandviç')) {
+            category = 'Ana Yemekler';
+          }
+
+          products.push({
+            id: `temp-${index}`,
+            kategori: category,
+            urun: productName,
+            fiyat: price,
+            departman: 'kitchen',
+          });
+        }
+      });
+
+      setParsedProducts(products);
+      setShowConfirmation(true);
+    } catch (error) {
+      console.error('Text parsing error:', error);
+      alert('Metin işleme hatası');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  const handleProductUpdate = (id: string, field: keyof ParsedProduct, value: string | number) => {
+    setParsedProducts(prev =>
+      prev.map(product =>
+        product.id === id ? { ...product, [field]: value } : product
+      )
+    );
+  };
+
+  const handleProductDelete = (id: string) => {
+    setParsedProducts(prev => prev.filter(product => product.id !== id));
+  };
+
+  const handleFinalImport = async () => {
+    setIsProcessing(true);
+
+    try {
+      // Create categories first
+      const uniqueCategories = [...new Set(parsedProducts.map(p => p.kategori))];
+      
+      // Call API to create categories and products
+      const response = await fetch('/api/menu-import/bulk', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          cafeId,
+          categories: uniqueCategories,
+          products: parsedProducts,
+        }),
+      });
+
+      const result = await response.json();
+
+      if (result.success) {
+        alert(`Menü başarıyla yüklendi! ${result.createdCategories} kategori ve ${result.createdProducts} ürün oluşturuldu.`);
+        setIsOpen(false);
+        setParsedProducts([]);
+        setShowConfirmation(false);
+        setExcelFile(null);
+        setVisionFile(null);
+        setTextContent('');
+        onImportComplete();
+      } else {
+        alert('İçe aktarma hatası: ' + result.error);
+      }
+    } catch (error) {
+      console.error('Import error:', error);
+      alert('İçe aktarma hatası');
+    } finally {
+      setIsProcessing(false);
+    }
+  };
+
+  return (
+    <Dialog open={isOpen} onOpenChange={setIsOpen}>
+      <DialogTrigger asChild>
+        <Button className="gap-2">
+          📊 Akıllı Menü Yükleme
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle className="text-2xl">🚀 Akıllı Menü Yükleme Sihirbazı</DialogTitle>
+          <DialogDescription>
+            Menünüzü 3 farklı yöntemle saniyeler içinde sisteme aktarın
+          </DialogDescription>
+        </DialogHeader>
+
+        {!showConfirmation ? (
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+            <TabsList className="grid w-full grid-cols-3">
+              <TabsTrigger value="excel">📊 Excel/CSV</TabsTrigger>
+              <TabsTrigger value="vision">🤖 AI Vision</TabsTrigger>
+              <TabsTrigger value="text">📝 Metin</TabsTrigger>
+            </TabsList>
+
+            <TabsContent value="excel" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Excel/CSV ile Toplu Yükleme</CardTitle>
+                  <CardDescription>
+                    Excel veya CSV dosyanızı yükleyin, sistem otomatik olarak ürünleri analiz etsin
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="border-2 border-dashed rounded-lg p-8 text-center">
+                    <Input
+                      type="file"
+                      accept=".xlsx,.xls,.csv"
+                      onChange={handleExcelUpload}
+                      disabled={isProcessing}
+                      className="max-w-xs mx-auto"
+                    />
+                    <p className="text-sm text-muted-foreground mt-2">
+                      .xlsx, .xls veya .csv dosyası
+                    </p>
+                  </div>
+                  <div className="text-sm text-muted-foreground">
+                    <p className="font-semibold mb-2">Beklenen format:</p>
+                    <ul className="list-disc list-inside space-y-1">
+                      <li>Sütun 1: Ürün Adı</li>
+                      <li>Sütun 2: Fiyat</li>
+                      <li>Sütun 3: Kategori (opsiyonel)</li>
+                      <li>Sütun 4: Departman (Mutfak/Bar, opsiyonel)</li>
+                    </ul>
+                  </div>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="vision" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Yapay Zeka ile Fotoğraftan Tarama</CardTitle>
+                  <CardDescription>
+                    Menü fotoğrafınızı yükleyin, AI ürünleri ve kategorileri otomatik tespit etsin
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div className="border-2 border-dashed rounded-lg p-8 text-center">
+                    <Input
+                      type="file"
+                      accept="image/*"
+                      onChange={handleVisionUpload}
+                      disabled={isProcessing}
+                      className="max-w-xs mx-auto"
+                    />
+                    <p className="text-sm text-muted-foreground mt-2">
+                      .jpg, .png, .jpeg dosyası
+                    </p>
+                  </div>
+                  {isProcessing && (
+                    <div className="text-center space-y-4">
+                      <Skeleton className="h-4 w-full mb-2" />
+                      <Skeleton className="h-4 w-3/4 mb-2" />
+                      <Skeleton className="h-4 w-1/2" />
+                      <p className="text-sm text-muted-foreground mt-4">
+                        AI görüntüyü analiz ediyor...
+                      </p>
+                      <Button
+                        variant="destructive"
+                        onClick={() => {
+                          setIsProcessing(false);
+                          setVisionFile(null);
+                        }}
+                        className="mt-2"
+                      >
+                        İptal
+                      </Button>
+                    </div>
+                  )}
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="text" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Akıllı Kopyala-Yapıştır</CardTitle>
+                  <CardDescription>
+                    Metin halindeki menüyü yapıştırın, sistem otomatik olarak analiz etsin
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <Textarea
+                    placeholder="Menünüzü buraya yapıştırın...&#10;Örnek:&#10;Filtre Kahve 45 TL&#10;Vanilya Latte 65 TL&#10;Trileçe 120 TL"
+                    value={textContent}
+                    onChange={(e) => setTextContent(e.target.value)}
+                    disabled={isProcessing}
+                    rows={10}
+                    className="font-mono text-sm"
+                  />
+                  <Button
+                    onClick={handleTextParse}
+                    disabled={isProcessing || !textContent.trim()}
+                    className="w-full"
+                  >
+                    {isProcessing ? 'Analiz ediliyor...' : 'Analiz Et'}
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+          </Tabs>
+        ) : (
+          <div className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <h3 className="text-lg font-semibold">✅ Analiz Tamamlandı!</h3>
+                <p className="text-sm text-muted-foreground">
+                  {parsedProducts.length} ürün tespit edildi. Lütfen son kontrolleri yapın.
+                </p>
+              </div>
+              <Button
+                variant="outline"
+                onClick={() => setShowConfirmation(false)}
+              >
+                ← Geri
+              </Button>
+            </div>
+
+            <Card>
+              <CardContent className="p-0">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Kategori</TableHead>
+                      <TableHead>Ürün Adı</TableHead>
+                      <TableHead>Fiyat (₺)</TableHead>
+                      <TableHead>Departman</TableHead>
+                      <TableHead className="w-20">İşlem</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {parsedProducts.map((product) => (
+                      <TableRow key={product.id}>
+                        <TableCell>
+                          <Input
+                            value={product.kategori}
+                            onChange={(e) => handleProductUpdate(product.id, 'kategori', e.target.value)}
+                            className="h-8"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            value={product.urun}
+                            onChange={(e) => handleProductUpdate(product.id, 'urun', e.target.value)}
+                            className="h-8"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Input
+                            type="number"
+                            value={product.fiyat}
+                            onChange={(e) => handleProductUpdate(product.id, 'fiyat', parseFloat(e.target.value))}
+                            className="h-8 w-24"
+                          />
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={product.departman === 'bar' ? 'default' : 'secondary'}>
+                            {product.departman === 'bar' ? 'Bar' : 'Mutfak'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleProductDelete(product.id)}
+                            className="text-destructive hover:text-destructive"
+                          >
+                            🗑️
+                          </Button>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </CardContent>
+            </Card>
+
+            <Button
+              onClick={handleFinalImport}
+              disabled={isProcessing || parsedProducts.length === 0}
+              className="w-full"
+              size="lg"
+            >
+              {isProcessing ? 'Kaydediliyor...' : '🚀 Menüyü Sisteme Kaydet'}
+            </Button>
+          </div>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

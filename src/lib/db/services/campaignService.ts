@@ -10,13 +10,11 @@ export interface CreateCampaignInput {
   description?: string | null;
   image_url?: string | null;
   icon?: string;
-  discount_percentage?: number;
   discount_price?: number;
   is_active?: boolean;
   sort_order?: number;
   products?: Array<{
     product_id: string;
-    discount_percentage?: number;
     discount_price?: number;
   }>;
 }
@@ -30,7 +28,6 @@ export interface UpdateCampaignInput {
   sort_order?: number;
   products?: Array<{
     product_id: string;
-    discount_percentage?: number;
     discount_price?: number;
   }>;
 }

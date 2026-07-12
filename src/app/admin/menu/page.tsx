@@ -3,6 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Tesseract from 'tesseract.js';
+import { MenuImporter } from '@/components/MenuImporter';
 import { 
   getCategoriesByCafe, 
   createCategoryForCafe, 
@@ -104,7 +105,6 @@ function AdminMenuContent() {
     description: '',
     image_url: '',
     icon: '🎉',
-    discount_percentage: 0,
     discount_price: 0,
     is_active: true,
     sort_order: 0,
@@ -120,29 +120,29 @@ function AdminMenuContent() {
     usageLimit: 0,
   });
 
-  useEffect(() => {
-    async function fetchData() {
-      if (!cafeId) {
-        setLoading(false);
-        return;
-      }
-
-      setLoading(true);
-      const [catsResult, prodsResult, campaignsResult, couponsResult] = await Promise.all([
-        getCategoriesByCafe(cafeId),
-        getProductsByCafeForAdmin(cafeId),
-        getCampaignsByCafe(cafeId),
-        getCouponsByCafe(cafeId),
-      ]);
-      
-      if (catsResult.ok) setCategories(catsResult.data);
-      if (prodsResult.ok) setProducts(prodsResult.data);
-      if (campaignsResult.ok) setCampaigns(campaignsResult.data);
-      if (couponsResult.ok) setCoupons(couponsResult.data);
-      
+  const fetchData = async () => {
+    if (!cafeId) {
       setLoading(false);
+      return;
     }
 
+    setLoading(true);
+    const [catsResult, prodsResult, campaignsResult, couponsResult] = await Promise.all([
+      getCategoriesByCafe(cafeId),
+      getProductsByCafeForAdmin(cafeId),
+      getCampaignsByCafe(cafeId),
+      getCouponsByCafe(cafeId),
+    ]);
+    
+    if (catsResult.ok) setCategories(catsResult.data);
+    if (prodsResult.ok) setProducts(prodsResult.data);
+    if (campaignsResult.ok) setCampaigns(campaignsResult.data);
+    if (couponsResult.ok) setCoupons(couponsResult.data);
+    
+    setLoading(false);
+  };
+
+  useEffect(() => {
     fetchData();
   }, [cafeId]);
 
@@ -163,7 +163,6 @@ function AdminMenuContent() {
     } else {
       const campaignProducts = selectedCampaignProducts.map(productId => ({
         product_id: productId,
-        discount_percentage: campaignForm.discount_percentage,
         discount_price: campaignForm.discount_price,
       }));
       
@@ -171,7 +170,7 @@ function AdminMenuContent() {
       if (result.ok) {
         setCampaigns([...campaigns, result.data]);
         setCampaignDialogOpen(false);
-        setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_percentage: 0, discount_price: 0, is_active: true, sort_order: 0 });
+        setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_price: 0, is_active: true, sort_order: 0 });
         setSelectedCampaignProducts([]);
       } else {
         alert(result.error.message);
@@ -186,7 +185,6 @@ function AdminMenuContent() {
       description: campaign.description || '',
       image_url: campaign.image_url || '',
       icon: campaign.icon || '🎉',
-      discount_percentage: campaign.discount_percentage || 0,
       discount_price: campaign.discount_price || 0,
       is_active: campaign.is_active,
       sort_order: campaign.sort_order || 0,
@@ -667,6 +665,10 @@ function AdminMenuContent() {
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
         </div>
         <div className="flex gap-2 flex-wrap">
+          {cafeId && <MenuImporter cafeId={cafeId} onImportComplete={() => {
+            // Refresh products after import
+            fetchData();
+          }} />}
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
@@ -1334,7 +1336,7 @@ function AdminMenuContent() {
               <DialogTrigger asChild>
                 <Button onClick={() => {
                   setEditingCampaign(null);
-                  setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_percentage: 0, discount_price: 0, is_active: true, sort_order: 0 });
+                  setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_price: 0, is_active: true, sort_order: 0 });
                 }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
                   + Yeni Kampanya Oluştur
                 </Button>
@@ -1394,17 +1396,6 @@ function AdminMenuContent() {
                         type="number"
                         value={campaignForm.sort_order}
                         onChange={(e) => setCampaignForm({ ...campaignForm, sort_order: parseInt(e.target.value) })}
-                        style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirim (%)</label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={campaignForm.discount_percentage}
-                        onChange={(e) => setCampaignForm({ ...campaignForm, discount_percentage: parseFloat(e.target.value) })}
-                        placeholder="Örn: 20"
                         style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
                       />
                     </div>
