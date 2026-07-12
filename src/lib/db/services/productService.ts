@@ -35,6 +35,7 @@ export interface CreateProductInput {
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
+  stock?: number;
 }
 
 // Update product input type
@@ -48,6 +49,7 @@ export interface UpdateProductInput {
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
+  stock?: number;
 }
 
 /**

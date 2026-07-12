@@ -88,6 +88,7 @@ function AdminMenuContent() {
     is_available: true,
     is_featured: false,
     sort_order: 0,
+    stock: 0,
   });
 
   const [bulkText, setBulkText] = useState('');
@@ -329,7 +330,7 @@ function AdminMenuContent() {
     
     setProductDialogOpen(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0 });
+    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
   };
 
   const editCategory = (category: CategoryAdminSelect) => {
@@ -357,6 +358,7 @@ function AdminMenuContent() {
       is_available: product.is_available,
       is_featured: product.is_featured,
       sort_order: product.sort_order,
+      stock: (product as any).stock || 0,
     });
     setProductDialogOpen(true);
   };
@@ -855,28 +857,28 @@ function AdminMenuContent() {
           <Button
             variant={activeTab === 'categories' ? 'default' : 'outline'}
             onClick={() => setActiveTab('categories')}
-            style={activeTab === 'categories' ? { backgroundColor: '#3b82f6', color: '#ffffff' } : {}}
+            className={activeTab === 'categories' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
           >
             Kategoriler
           </Button>
           <Button
             variant={activeTab === 'products' ? 'default' : 'outline'}
             onClick={() => setActiveTab('products')}
-            style={activeTab === 'products' ? { backgroundColor: '#3b82f6', color: '#ffffff' } : {}}
+            className={activeTab === 'products' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
           >
             Ürünler
           </Button>
           <Button
             variant={activeTab === 'campaigns' ? 'default' : 'outline'}
             onClick={() => setActiveTab('campaigns')}
-            style={activeTab === 'campaigns' ? { backgroundColor: '#3b82f6', color: '#ffffff' } : {}}
+            className={activeTab === 'campaigns' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
           >
             Kampanyalar
           </Button>
           <Button
             variant={activeTab === 'coupons' ? 'default' : 'outline'}
             onClick={() => setActiveTab('coupons')}
-            style={activeTab === 'coupons' ? { backgroundColor: '#3b82f6', color: '#ffffff' } : {}}
+            className={activeTab === 'coupons' ? 'bg-primary text-white' : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'}
           >
             Kuponlar
           </Button>
@@ -891,7 +893,7 @@ function AdminMenuContent() {
                 <Button onClick={() => {
                   setEditingCategory(null);
                   setCategoryForm({ name: '', description: '', icon: '', color: '', sort_order: 0, is_active: true });
-                }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
+                }} className="bg-primary hover:bg-primary/90 text-white">
                   + Yeni Kategori Oluştur
                 </Button>
               </DialogTrigger>
@@ -1001,7 +1003,7 @@ function AdminMenuContent() {
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>📁</div>
                   <p style={{ fontSize: '18px', color: '#64748b', marginBottom: '8px' }}>Henüz kategori eklenmemiş</p>
                   <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Menünüzü oluşturmak için ilk kategoriyi ekleyin</p>
-                  <Button onClick={() => setCategoryDialogOpen(true)} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
+                  <Button onClick={() => setCategoryDialogOpen(true)} className="bg-primary hover:bg-primary/90 text-white">
                     İlk Kategoriyi Oluştur
                   </Button>
                 </div>
@@ -1060,8 +1062,8 @@ function AdminMenuContent() {
               <DialogTrigger asChild>
                 <Button onClick={() => {
                   setEditingProduct(null);
-                  setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0 });
-                }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
+                  setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
+                }} className="bg-primary hover:bg-primary/90 text-white">
                   + Yeni Ürün Oluştur
                 </Button>
               </DialogTrigger>
@@ -1277,6 +1279,15 @@ function AdminMenuContent() {
                           required
                         />
                       </div>
+                      <div>
+                        <Label>Stok</Label>
+                        <Input
+                          type="number"
+                          value={productForm.stock}
+                          onChange={(e) => setProductForm({ ...productForm, stock: parseInt(e.target.value) || 0 })}
+                          placeholder="0 = Sınırsız"
+                        />
+                      </div>
                     </div>
                     <div>
                       <Label>Departman</Label>
@@ -1349,7 +1360,7 @@ function AdminMenuContent() {
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>🍔</div>
                   <p style={{ fontSize: '18px', color: '#64748b', marginBottom: '8px' }}>Henüz ürün eklenmemiş</p>
                   <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Kategorilerinize ürün ekleyerek menünüzü oluşturun</p>
-                  <Button onClick={() => setProductDialogOpen(true)} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
+                  <Button onClick={() => setProductDialogOpen(true)} className="bg-primary hover:bg-primary/90 text-white">
                     İlk Ürünü Oluştur
                   </Button>
                 </div>

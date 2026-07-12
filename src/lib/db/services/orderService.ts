@@ -933,7 +933,7 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       });
     }
 
-    // Create order items
+    // Create order items and update stock
     const orderItems: Database['public']['Tables']['order_items']['Insert'][] = input.items.map((item) => ({
       cafe_id: input.cafeId,
       order_id: orderData.id,
@@ -962,6 +962,31 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
         details: itemsError.message,
       };
       return { ok: false, error: serviceError };
+    }
+
+    // Update stock for each product
+    for (const item of input.items) {
+      const { data: productData, error: fetchError } = await supabase
+        .from('products')
+        .select('stock')
+        .eq('id', item.product_id)
+        .single();
+      
+      if (!fetchError && productData) {
+        const currentStock = (productData as any).stock || 0;
+        const newStock = Math.max(0, currentStock - item.quantity);
+        
+        const { error: stockError } = await supabase
+          .from('products')
+          .update({ stock: newStock } as any)
+          .eq('id', item.product_id);
+        
+        if (stockError) {
+          console.error(`Failed to update stock for product ${item.product_id}:`, stockError);
+        }
+      } else {
+        console.error(`Failed to fetch product ${item.product_id} for stock update:`, fetchError);
+      }
     }
 
     return { ok: true, data: orderData as OrderPublicSelect };
