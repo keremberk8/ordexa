@@ -820,35 +820,35 @@ function AdminMenuContent() {
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
-            className="gap-2"
+            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             📋 Siparişler
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
-            className="gap-2"
+            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             🪑 Masalar
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="gap-2"
+            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             🍳 Mutfak
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="gap-2"
+            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             🍺 Bar
           </Button>
           <Button
             variant="outline"
             onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="gap-2"
+            className="gap-2 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
           >
             📊 Analitik
           </Button>

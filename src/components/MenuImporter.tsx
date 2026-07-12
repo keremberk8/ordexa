@@ -232,7 +232,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2">
+        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white">
           📊 Akıllı Menü Yükleme
         </Button>
       </DialogTrigger>
@@ -351,7 +351,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                   <Button
                     onClick={handleTextParse}
                     disabled={isProcessing || !textContent.trim()}
-                    className="w-full"
+                    className="w-full bg-primary hover:bg-primary/90 text-white"
                   >
                     {isProcessing ? 'Analiz ediliyor...' : 'Analiz Et'}
                   </Button>
@@ -371,6 +371,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
               <Button
                 variant="outline"
                 onClick={() => setShowConfirmation(false)}
+                className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
               >
                 ← Geri
               </Button>
@@ -438,7 +439,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             <Button
               onClick={handleFinalImport}
               disabled={isProcessing || parsedProducts.length === 0}
-              className="w-full"
+              className="w-full bg-primary hover:bg-primary/90 text-white"
               size="lg"
             >
               {isProcessing ? 'Kaydediliyor...' : '🚀 Menüyü Sisteme Kaydet'}

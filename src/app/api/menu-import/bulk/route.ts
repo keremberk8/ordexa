@@ -53,6 +53,7 @@ export async function POST(request: NextRequest) {
         is_featured: false,
         sort_order: 0,
         department: product.departman || 'kitchen',
+        stock: 0,
       };
 
       const result = await createProduct(productInput);
