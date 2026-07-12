@@ -5,17 +5,6 @@ export function middleware(request: NextRequest) {
   const url = request.nextUrl.clone();
   const pathname = request.nextUrl.pathname;
   
-  // Customer pages (no auth required)
-  if (pathname.match(/^\/[^/]+\/[^/]+$/) || pathname.match(/^\/[^/]+\/[^/]+\/history$/)) {
-    return NextResponse.next();
-  }
-  
-  // Redirect root to admin login
-  if (pathname === '/') {
-    url.pathname = '/admin/login';
-    return NextResponse.redirect(url);
-  }
-  
   // Admin pages (auth required)
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     // Check for auth cookie or session
@@ -26,6 +15,13 @@ export function middleware(request: NextRequest) {
     }
   }
   
+  // Redirect root to admin login
+  if (pathname === '/') {
+    url.pathname = '/admin/login';
+    return NextResponse.redirect(url);
+  }
+  
+  // All other pages (including customer pages) - no auth required
   return NextResponse.next();
 }
 
