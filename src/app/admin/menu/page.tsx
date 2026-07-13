@@ -197,12 +197,14 @@ function AdminMenuContent() {
   const handleDeleteCampaign = async (campaignId: string) => {
     if (!confirm('Bu kampanyayı silmek istediğinizden emin misiniz?')) return;
     
+    // Optimistic UI: Remove from local state immediately
+    setCampaigns(campaigns.filter(c => c.id !== campaignId));
+    
     const result = await deleteCampaign(campaignId);
-    if (result.ok) {
-      // Remove from local state immediately
-      setCampaigns(campaigns.filter(c => c.id !== campaignId));
-    } else {
-      alert(result.error.message);
+    if (!result.ok) {
+      // Revert if deletion failed
+      alert('Kampanya silinemedi: ' + result.error.message);
+      fetchData(); // Refresh to restore state
     }
   };
 
@@ -239,12 +241,14 @@ function AdminMenuContent() {
   const handleDeleteCoupon = async (couponId: string) => {
     if (!confirm('Bu kuponu silmek istediğinizden emin misiniz?')) return;
     
+    // Optimistic UI: Remove from local state immediately
+    setCoupons(coupons.filter(c => c.id !== couponId));
+    
     const result = await deleteCoupon(couponId);
-    if (result.ok) {
-      // Remove from local state immediately
-      setCoupons(coupons.filter(c => c.id !== couponId));
-    } else {
-      alert(result.error.message);
+    if (!result.ok) {
+      // Revert if deletion failed
+      alert('Kupon silinemedi: ' + result.error.message);
+      fetchData(); // Refresh to restore state
     }
   };
 

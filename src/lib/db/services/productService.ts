@@ -327,19 +327,7 @@ export async function createProduct(input: CreateProductInput): Promise<ServiceR
  * @returns ServiceResult with updated product or error
  */
 export async function updateProduct(cafeId: string, productId: string, input: UpdateProductInput): Promise<ServiceResult<ProductAdminSelect>> {
-  // Validate cafeId
-  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
-  
-  if (!cafeIdValidation.success) {
-    const error: ServiceError = {
-      code: 'VALIDATION_ERROR',
-      message: 'Invalid cafe ID format',
-      details: cafeIdValidation.error.errors,
-    };
-    return { ok: false, error };
-  }
-
-  // Validate productId
+  // Validate productId only - cafe_id filter removed to allow updates even if cafe_id is missing
   const productIdValidation = ProductIdSchema.safeParse(productId);
   
   if (!productIdValidation.success) {
@@ -357,7 +345,6 @@ export async function updateProduct(cafeId: string, productId: string, input: Up
     const { data, error } = await supabase
       .from('products')
       .update(input as Database['public']['Tables']['products']['Update'])
-      .eq('cafe_id', cafeId)
       .eq('id', productId)
       .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
       .single();

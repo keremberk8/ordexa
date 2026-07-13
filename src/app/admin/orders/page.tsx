@@ -15,12 +15,6 @@ import {
   getTablesByCafe,
   TableAdminSelect 
 } from '@/lib/db/services/tableService';
-import { 
-  getPendingServiceCalls,
-  updateServiceCall,
-  getCallTypeLabel,
-  getCallTypeIcon
-} from '@/lib/db/services/serviceCallService';
 import { getAverageRating } from '@/lib/db/services/reviewService';
 import { ORDER_STATUSES, PAYMENT_STATUSES } from '@/lib/db/validators/order.schema';
 import { Button } from '@/components/ui/button';
@@ -51,7 +45,6 @@ function AdminOrdersContent() {
   const [paymentModalOpen, setPaymentModalOpen] = useState(false);
   const [newTableId, setNewTableId] = useState<string | null>(null);
   const [paymentMethod, setPaymentMethod] = useState<'cash' | 'card'>('cash');
-  const [serviceCalls, setServiceCalls] = useState<any[]>([]);
   const [averageRating, setAverageRating] = useState<{ average: number; count: number }>({ average: 0, count: 0 });
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [orderHistory, setOrderHistory] = useState<any[]>([]);
@@ -67,10 +60,9 @@ function AdminOrdersContent() {
 
       setLoading(true);
       
-      const [ordersResult, tablesResult, serviceCallsResult, ratingResult] = await Promise.all([
+      const [ordersResult, tablesResult, ratingResult] = await Promise.all([
         getOrdersByCafe(cafeId),
         getTablesByCafe(cafeId),
-        getPendingServiceCalls(cafeId),
         getAverageRating(cafeId),
       ]);
       
@@ -82,10 +74,6 @@ function AdminOrdersContent() {
       
       if (tablesResult.ok) {
         setTables(tablesResult.data);
-      }
-      
-      if (serviceCallsResult.ok) {
-        setServiceCalls(serviceCallsResult.data);
       }
       
       if (ratingResult.ok) {
@@ -113,65 +101,6 @@ function AdminOrdersContent() {
 
     fetchHistory();
   }, [cafeId, activeTab]);
-
-  // Setup realtime subscriptions
-  useEffect(() => {
-    if (cafeId) {
-      const supabase = createClient();
-      
-      // Subscribe to orders
-      const ordersChannel = supabase
-        .channel(`orders-${cafeId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'orders',
-            filter: `cafe_id=eq.${cafeId}`,
-          },
-          (payload) => {
-            console.log('Order change:', payload);
-            // Refresh orders on any change
-            getOrdersByCafe(cafeId).then(result => {
-              if (result.ok) {
-                setOrders(result.data);
-              }
-            });
-          }
-        )
-        .subscribe();
-
-      // Subscribe to service calls
-      const serviceCallsChannel = supabase
-        .channel(`service_calls-${cafeId}`)
-        .on(
-          'postgres_changes',
-          {
-            event: '*',
-            schema: 'public',
-            table: 'service_calls',
-            filter: `cafe_id=eq.${cafeId}`,
-          },
-          (payload) => {
-            console.log('Service call change:', payload);
-            // Refresh service calls on any change
-            getPendingServiceCalls(cafeId).then(result => {
-              if (result.ok) {
-                setServiceCalls(result.data);
-              }
-            });
-          }
-        )
-        .subscribe();
-
-      // Cleanup subscriptions on unmount
-      return () => {
-        ordersChannel.unsubscribe();
-        serviceCallsChannel.unsubscribe();
-      };
-    }
-  }, [cafeId]);
 
   // Calculate daily product sales
   const dailyProductSales = React.useMemo(() => {
@@ -202,12 +131,6 @@ function AdminOrdersContent() {
     return Array.from(productMap.values()).sort((a, b) => b.totalAmount - a.totalAmount);
   }, [orders]);
 
-  const handleServiceCallUpdate = async (callId: string) => {
-    const result = await updateServiceCall({ id: callId, status: 'completed' });
-    if (result.ok) {
-      setServiceCalls(serviceCalls.filter(call => call.id !== callId));
-    }
-  };
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
     if (!cafeId) {
@@ -608,47 +531,6 @@ function AdminOrdersContent() {
           )}
         </CardContent>
       </Card>
-
-      {/* Service Calls Notification Panel */}
-      {serviceCalls.length > 0 && (
-        <Card className="bg-gradient-to-r from-red-50 to-orange-50 border-red-200">
-          <CardHeader>
-            <CardTitle className="text-xl flex items-center gap-2">
-              🔔 Servis Çağrıları
-              <Badge variant="destructive">{serviceCalls.length}</Badge>
-            </CardTitle>
-            <CardDescription>
-              Bekleyen servis çağrıları
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            <div className="space-y-3">
-              {serviceCalls.map((call) => (
-                <div key={call.id} className="flex items-center justify-between bg-white p-4 rounded-lg border border-red-200">
-                  <div className="flex items-center gap-3">
-                    <span className="text-3xl">{getCallTypeIcon(call.call_type)}</span>
-                    <div>
-                      <div className="font-semibold">
-                        {call.tables?.name || call.tables?.table_number || 'Bilinmeyen Masa'}
-                      </div>
-                      <div className="text-sm text-muted-foreground">
-                        {getCallTypeLabel(call.call_type)}
-                      </div>
-                    </div>
-                  </div>
-                  <Button
-                    size="sm"
-                    onClick={() => handleServiceCallUpdate(call.id)}
-                    className="bg-green-600 hover:bg-green-700"
-                  >
-                    Gidildi
-                  </Button>
-                </div>
-              ))}
-            </div>
-          </CardContent>
-        </Card>
-      )}
       </>
       )}
 
