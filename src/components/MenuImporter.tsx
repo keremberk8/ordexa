@@ -7,6 +7,7 @@ import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle, Di
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Textarea } from '@/components/ui/textarea';
 import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -28,7 +29,7 @@ interface ParsedProduct {
 
 export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   const [isOpen, setIsOpen] = useState(false);
-  const [activeTab, setActiveTab] = useState<'excel' | 'vision' | 'text'>('excel');
+  const [activeTab, setActiveTab] = useState<'excel' | 'vision' | 'text' | 'manual'>('excel');
   const [parsedProducts, setParsedProducts] = useState<ParsedProduct[]>([]);
   const [isProcessing, setIsProcessing] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
@@ -41,6 +42,15 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   
   // Text state
   const [textContent, setTextContent] = useState('');
+  
+  // Manual add state
+  const [manualProduct, setManualProduct] = useState({
+    urun: '',
+    fiyat: 0,
+    stock: 0,
+    kategori: '',
+    departman: 'kitchen' as 'kitchen' | 'bar',
+  });
 
   const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -108,12 +118,12 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
 
       if (result.success) {
         const products: ParsedProduct[] = result.data.map((item: any, index: number) => {
-          const category = item.kategori || predictCategory(item.urun);
+          const category = item.category || predictCategory(item.name);
           return {
             id: `temp-${index}`,
             kategori: category,
-            urun: item.urun,
-            fiyat: item.fiyat,
+            urun: item.name,
+            fiyat: item.price,
             stock: 0,
             departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
           };
@@ -211,6 +221,33 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     }
   };
 
+  const handleManualAdd = () => {
+    if (!manualProduct.urun || manualProduct.fiyat <= 0) {
+      alert('Lütfen ürün adı ve fiyat girin');
+      return;
+    }
+
+    const category = manualProduct.kategori || predictCategory(manualProduct.urun);
+    const newProduct: ParsedProduct = {
+      id: `temp-${Date.now()}`,
+      kategori: category,
+      urun: manualProduct.urun,
+      fiyat: manualProduct.fiyat,
+      stock: manualProduct.stock,
+      departman: manualProduct.departman,
+    };
+
+    setParsedProducts([...parsedProducts, newProduct]);
+    setManualProduct({
+      urun: '',
+      fiyat: 0,
+      stock: 0,
+      kategori: '',
+      departman: 'kitchen',
+    });
+    setShowConfirmation(true);
+  };
+
   const handleProductUpdate = (id: string, field: keyof ParsedProduct, value: string | number) => {
     setParsedProducts(prev =>
       prev.map(product =>
@@ -282,10 +319,11 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
 
         {!showConfirmation ? (
           <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
-            <TabsList className="grid w-full grid-cols-3">
+            <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="excel">📊 Excel/CSV</TabsTrigger>
               <TabsTrigger value="vision">🤖 AI Vision</TabsTrigger>
               <TabsTrigger value="text">📝 Metin</TabsTrigger>
+              <TabsTrigger value="manual">✏️ Manuel</TabsTrigger>
             </TabsList>
 
             <TabsContent value="excel" className="space-y-4">
@@ -390,6 +428,71 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                     className="w-full bg-primary hover:bg-primary/90 text-white"
                   >
                     {isProcessing ? 'Analiz ediliyor...' : 'Analiz Et'}
+                  </Button>
+                </CardContent>
+              </Card>
+            </TabsContent>
+
+            <TabsContent value="manual" className="space-y-4">
+              <Card>
+                <CardHeader>
+                  <CardTitle>Manuel Ürün Ekleme</CardTitle>
+                  <CardDescription>
+                    Tek tek ürün eklemek için bu formu kullanın
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-4">
+                  <div>
+                    <Label>Ürün Adı</Label>
+                    <Input
+                      value={manualProduct.urun}
+                      onChange={(e) => setManualProduct({ ...manualProduct, urun: e.target.value })}
+                      placeholder="Örn: Filtre Kahve"
+                    />
+                  </div>
+                  <div>
+                    <Label>Fiyat (₺)</Label>
+                    <Input
+                      type="number"
+                      value={manualProduct.fiyat}
+                      onChange={(e) => setManualProduct({ ...manualProduct, fiyat: parseFloat(e.target.value) || 0 })}
+                      placeholder="0"
+                    />
+                  </div>
+                  <div>
+                    <Label>Stok</Label>
+                    <Input
+                      type="number"
+                      value={manualProduct.stock}
+                      onChange={(e) => setManualProduct({ ...manualProduct, stock: parseInt(e.target.value) || 0 })}
+                      placeholder="0 = Sınırsız"
+                    />
+                  </div>
+                  <div>
+                    <Label>Kategori</Label>
+                    <Input
+                      value={manualProduct.kategori}
+                      onChange={(e) => setManualProduct({ ...manualProduct, kategori: e.target.value })}
+                      placeholder="Boş bırakırsanız otomatik tahmin edilir"
+                    />
+                  </div>
+                  <div>
+                    <Label>Departman</Label>
+                    <select
+                      value={manualProduct.departman}
+                      onChange={(e) => setManualProduct({ ...manualProduct, departman: e.target.value as 'kitchen' | 'bar' })}
+                      className="w-full h-10 px-3 py-2 border border-stone-300 rounded-md bg-white"
+                    >
+                      <option value="kitchen">Mutfak</option>
+                      <option value="bar">Bar</option>
+                    </select>
+                  </div>
+                  <Button
+                    onClick={handleManualAdd}
+                    disabled={isProcessing || !manualProduct.urun || manualProduct.fiyat <= 0}
+                    className="w-full bg-primary hover:bg-primary/90 text-white"
+                  >
+                    {isProcessing ? 'Ekleniyor...' : 'Ürünü Ekle'}
                   </Button>
                 </CardContent>
               </Card>

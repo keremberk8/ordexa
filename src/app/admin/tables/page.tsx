@@ -289,7 +289,10 @@ function AdminTablesContent() {
 
   const generateQrUrl = (tableNumber: string) => {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
-    if (!cafeSlug) return `${baseUrl}/`;
+    if (!cafeSlug) {
+      console.error('Cafe slug is null, cannot generate QR URL');
+      return `${baseUrl}/`;
+    }
     return `${baseUrl}/${cafeSlug}/${tableNumber}`;
   };
 

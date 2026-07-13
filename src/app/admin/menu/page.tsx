@@ -853,28 +853,28 @@ function AdminMenuContent() {
           <Button
             variant={activeTab === 'categories' ? 'default' : 'outline'}
             onClick={() => setActiveTab('categories')}
-            className={activeTab === 'categories' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
+            className={activeTab === 'categories' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
           >
             Kategoriler
           </Button>
           <Button
             variant={activeTab === 'products' ? 'default' : 'outline'}
             onClick={() => setActiveTab('products')}
-            className={activeTab === 'products' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
+            className={activeTab === 'products' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
           >
             Ürünler
           </Button>
           <Button
             variant={activeTab === 'campaigns' ? 'default' : 'outline'}
             onClick={() => setActiveTab('campaigns')}
-            className={activeTab === 'campaigns' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
+            className={activeTab === 'campaigns' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
           >
             Kampanyalar
           </Button>
           <Button
             variant={activeTab === 'coupons' ? 'default' : 'outline'}
             onClick={() => setActiveTab('coupons')}
-            className={activeTab === 'coupons' ? 'bg-primary text-white' : 'bg-white text-stone-700 hover:bg-stone-50 border-stone-300'}
+            className={activeTab === 'coupons' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
           >
             Kuponlar
           </Button>
@@ -1058,295 +1058,6 @@ function AdminMenuContent() {
               // Refresh products after import
               fetchData();
             }} /> : <div className="text-sm text-muted-foreground px-4 py-2 bg-stone-100 rounded-lg">Kafe seçilmedi</div>}
-            <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={() => {
-                  setEditingProduct(null);
-                  setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
-                }} className="bg-primary hover:bg-primary/90 text-white">
-                  + Yeni Ürün Oluştur
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px' }}>
-                <DialogHeader>
-                  <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingProduct ? 'Ürün Düzenle' : 'Yeni Ürün'}</DialogTitle>
-                  <DialogDescription style={{ color: '#64748b' }}>Ürün bilgilerini girin</DialogDescription>
-                </DialogHeader>
-                
-                {!editingProduct && (
-                  <Tabs value={productAddMethod} onValueChange={(value: any) => setProductAddMethod(value)} className="w-full">
-                    <TabsList className="grid w-full grid-cols-3">
-                      <TabsTrigger value="manual">Manuel</TabsTrigger>
-                      <TabsTrigger value="bulk">Toplu Ekleme</TabsTrigger>
-                      <TabsTrigger value="ocr">Fotoğraf Tarama</TabsTrigger>
-                    </TabsList>
-                    
-                    <TabsContent value="manual">
-                      <form onSubmit={handleProductSubmit} className="space-y-4">
-                        <div>
-                          <Label>İsim</Label>
-                          <Input
-                            value={productForm.name}
-                            onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                            required
-                          />
-                        </div>
-                        <div>
-                          <Label>Açıklama</Label>
-                          <Textarea
-                            value={productForm.description}
-                            onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                            placeholder="Ürün açıklaması..."
-                          />
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <Label>Fiyat (₺)</Label>
-                            <Input
-                              type="number"
-                              step="0.01"
-                              value={productForm.price}
-                              onChange={(e) => setProductForm({ ...productForm, price: parseFloat(e.target.value) })}
-                              required
-                            />
-                          </div>
-                        </div>
-                        <div>
-                          <Label>Görsel Yükle</Label>
-                          <Input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleFileUpload}
-                          />
-                          {uploadedFile && (
-                            <p className="text-sm text-muted-foreground mt-2">Seçilen: {uploadedFile.name}</p>
-                          )}
-                        </div>
-                        <div>
-                          <Label>Veya Varsayılan Görsel Seç</Label>
-                          <div className="grid grid-cols-4 gap-2 mt-2">
-                            {DEFAULT_IMAGES.map((img) => (
-                              <button
-                                key={img.name}
-                                type="button"
-                                onClick={() => {
-                                  setSelectedDefaultImage(img.url);
-                                  setProductForm({ ...productForm, image_url: img.url });
-                                }}
-                                className={`p-2 border rounded-lg ${selectedDefaultImage === img.url ? 'border-primary bg-primary/10' : 'border-gray-200'}`}
-                              >
-                                <div className="text-2xl">{img.emoji}</div>
-                                <div className="text-xs mt-1">{img.name}</div>
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-                        <div className="grid grid-cols-2 gap-4">
-                          <div>
-                            <Label>Sıra</Label>
-                            <Input
-                              type="number"
-                              value={productForm.sort_order}
-                              onChange={(e) => setProductForm({ ...productForm, sort_order: parseInt(e.target.value) })}
-                            />
-                          </div>
-                        </div>
-                        <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                          <div>
-                            <Label>Mevcut mu?</Label>
-                            <p className="text-sm text-muted-foreground">Ürün menüde gösterilsin</p>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={productForm.is_available}
-                            onChange={(e) => setProductForm({ ...productForm, is_available: e.target.checked })}
-                            style={{ width: '24px', height: '24px', cursor: 'pointer' }}
-                          />
-                        </div>
-                        <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                          <div>
-                            <Label>Öne Çıkan Ürün mü?</Label>
-                            <p className="text-sm text-muted-foreground">Ürün öne çıkarılsın</p>
-                          </div>
-                          <input
-                            type="checkbox"
-                            checked={productForm.is_featured}
-                            onChange={(e) => setProductForm({ ...productForm, is_featured: e.target.checked })}
-                            style={{ width: '24px', height: '24px', cursor: 'pointer' }}
-                          />
-                        </div>
-                        <DialogFooter>
-                          <Button type="submit">{editingProduct ? 'Güncelle' : 'Oluştur'}</Button>
-                        </DialogFooter>
-                      </form>
-                    </TabsContent>
-                    
-                    <TabsContent value="bulk">
-                      <div className="space-y-4">
-                        <div>
-                          <Label>Ürünleri Yazın (Format: İsim - Fiyat - Açıklama)</Label>
-                          <Textarea
-                            value={bulkText}
-                            onChange={(e) => setBulkText(e.target.value)}
-                            placeholder="Hamburger - 150 TL - Dana köfte&#10;Pizza - 180 TL - Mozzarella, domates&#10;Cola - 25 TL - 330ml&#10;&#10;Alternatif formatlar:&#10;Hamburger | 150 TL | Dana köfte&#10;Pizza; 180 TL; Mozzarella, domates"
-                            rows={8}
-                          />
-                          <p className="text-xs text-muted-foreground mt-2">
-                            Desteklenen ayırıcılar: -, |, ;, virgül. Fiyat formatları: 150 TL, 150₺, 150.00, 150,00
-                          </p>
-                        </div>
-                        <Button onClick={parseBulkText} variant="outline" className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
-                          Yazıyı Analiz Et
-                        </Button>
-                        {parsedProducts.length > 0 && (
-                          <div className="border rounded-lg p-4">
-                            <h4 className="font-medium mb-2">Analiz Edilen Ürünler:</h4>
-                            {parsedProducts.map((product, index) => (
-                              <div key={index} className="flex justify-between items-center py-2 border-b">
-                                <span>{product.name}</span>
-                                <span>{product.price} ₺</span>
-                              </div>
-                            ))}
-                            <Button onClick={addBulkProducts} className="mt-4 w-full">
-                              Toplu Ekle ({parsedProducts.length} ürün)
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </TabsContent>
-                    
-                    <TabsContent value="ocr">
-                      <div className="space-y-4">
-                        <div>
-                          <Label>Menü Fotoğrafı Yükle</Label>
-                          <Input
-                            type="file"
-                            accept="image/*"
-                            onChange={handleOcrUpload}
-                          />
-                        </div>
-                        {ocrImage && (
-                          <div className="border rounded-lg p-4">
-                            <img src={ocrImage} alt="Uploaded menu" className="max-w-full h-auto mb-4" />
-                            <p className="text-sm text-muted-foreground">Fotoğraf analiz ediliyor...</p>
-                          </div>
-                        )}
-                        {ocrResults.length > 0 && (
-                          <div className="border rounded-lg p-4">
-                            <h4 className="font-medium mb-2">Taranan Ürünler:</h4>
-                            {ocrResults.map((product, index) => (
-                              <div key={index} className="flex justify-between items-center py-2 border-b">
-                                <span>{product.name}</span>
-                                <span>{product.price} ₺</span>
-                              </div>
-                            ))}
-                            <Button onClick={handleCreateFromOcr} className="mt-4 w-full">
-                              Onayla ve Ekle ({ocrResults.length} ürün)
-                            </Button>
-                          </div>
-                        )}
-                      </div>
-                    </TabsContent>
-                  </Tabs>
-                )}
-                
-                {editingProduct && (
-                  <form onSubmit={handleProductSubmit} className="space-y-4">
-                    <div>
-                      <Label>İsim</Label>
-                      <Input
-                        value={productForm.name}
-                        onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
-                        required
-                      />
-                    </div>
-                    <div>
-                      <Label>Açıklama</Label>
-                      <Textarea
-                        value={productForm.description}
-                        onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
-                        placeholder="Ürün açıklaması..."
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Fiyat (₺)</Label>
-                        <Input
-                          type="number"
-                          step="0.01"
-                          value={productForm.price}
-                          onChange={(e) => setProductForm({ ...productForm, price: parseFloat(e.target.value) })}
-                          required
-                        />
-                      </div>
-                      <div>
-                        <Label>Stok</Label>
-                        <Input
-                          type="number"
-                          value={productForm.stock}
-                          onChange={(e) => setProductForm({ ...productForm, stock: parseInt(e.target.value) || 0 })}
-                          placeholder="0 = Sınırsız"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <Label>Departman</Label>
-                      <select
-                        value={productForm.department || 'kitchen'}
-                        onChange={(e) => setProductForm({ ...productForm, department: e.target.value })}
-                        className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                      >
-                        <option value="kitchen">Mutfak</option>
-                        <option value="bar">Bar</option>
-                      </select>
-                    </div>
-                    <div>
-                      <Label>Resim URL</Label>
-                      <Input
-                        value={productForm.image_url}
-                        onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                        placeholder="https://..."
-                      />
-                    </div>
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <Label>Sıra</Label>
-                        <Input
-                          type="number"
-                          value={productForm.sort_order}
-                          onChange={(e) => setProductForm({ ...productForm, sort_order: parseInt(e.target.value) })}
-                        />
-                      </div>
-                    </div>
-                    <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                      <div>
-                        <Label>Mevcut mu?</Label>
-                        <p className="text-sm text-muted-foreground">Ürün menüde gösterilsin</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_available}
-                        onChange={(e) => setProductForm({ ...productForm, is_available: e.target.checked })}
-                      />
-                    </div>
-                    <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                      <div>
-                        <Label>Öne Çıkan Ürün mü?</Label>
-                        <p className="text-sm text-muted-foreground">Ürün öne çıkarılsın</p>
-                      </div>
-                      <input
-                        type="checkbox"
-                        checked={productForm.is_featured}
-                        onChange={(e) => setProductForm({ ...productForm, is_featured: e.target.checked })}
-                      />
-                    </div>
-                    <DialogFooter>
-                      <Button type="submit">Güncelle</Button>
-                    </DialogFooter>
-                  </form>
-                )}
-              </DialogContent>
-            </Dialog>
           </div>
 
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
@@ -1359,10 +1070,7 @@ function AdminMenuContent() {
                 <div className="text-center py-12" style={{ backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '48px' }}>
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>🍔</div>
                   <p style={{ fontSize: '18px', color: '#64748b', marginBottom: '8px' }}>Henüz ürün eklenmemiş</p>
-                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Kategorilerinize ürün ekleyerek menünüzü oluşturun</p>
-                  <Button onClick={() => setProductDialogOpen(true)} className="bg-primary hover:bg-primary/90 text-white">
-                    İlk Ürünü Oluştur
-                  </Button>
+                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Akıllı Menü Sihirbazı ile ürün ekleyerek menünüzü oluşturun</p>
                 </div>
               ) : (
                 <Table>
@@ -1380,27 +1088,10 @@ function AdminMenuContent() {
                     {products.map((product) => (
                       <TableRow key={product.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
                         <TableCell className="font-medium" style={{ color: '#1e293b' }}>{product.name}</TableCell>
+                        <TableCell>{product.price} ₺</TableCell>
+                        <TableCell>{product.category_id}</TableCell>
                         <TableCell>
-                          <div className="flex items-center gap-2">
-                            <Input
-                              type="number"
-                              step="0.01"
-                              defaultValue={product.price}
-                              onBlur={(e) => {
-                                const newPrice = parseFloat(e.target.value);
-                                if (newPrice !== product.price && newPrice > 0) {
-                                  handleQuickPriceUpdate(product.id, newPrice);
-                                }
-                              }}
-                              className="w-24 h-8 text-sm"
-                              style={{ color: '#059669', fontWeight: '600' }}
-                            />
-                            <span className="text-sm">₺</span>
-                          </div>
-                        </TableCell>
-                        <TableCell>{categories.find(c => c.id === product.category_id)?.name || '-'}</TableCell>
-                        <TableCell>
-                          <Badge variant={product.is_available ? 'default' : 'secondary'} style={{ 
+                          <Badge style={{ 
                             backgroundColor: product.is_available ? '#10b981' : '#6b7280', 
                             color: '#ffffff',
                             padding: '4px 12px',
@@ -1411,7 +1102,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={product.is_featured ? 'default' : 'secondary'} style={{ 
+                          <Badge style={{ 
                             backgroundColor: product.is_featured ? '#f59e0b' : '#6b7280', 
                             color: '#ffffff',
                             padding: '4px 12px',
@@ -1422,7 +1113,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => editProduct(product)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
+                          <Button variant="ghost" size="sm" onClick={() => editProduct(product)} className="bg-white text-stone-700 hover:bg-stone-50 border-stone-300">
                             Düzenle
                           </Button>
                         </TableCell>
@@ -1437,127 +1128,9 @@ function AdminMenuContent() {
       ) : activeTab === 'campaigns' ? (
         <div className="space-y-6">
           <div className="flex justify-end" style={{ marginBottom: '16px' }}>
-            <Dialog open={campaignDialogOpen} onOpenChange={setCampaignDialogOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={() => {
-                  setEditingCampaign(null);
-                  setCampaignForm({ title: '', description: '', image_url: '', icon: '🎉', discount_price: 0, is_active: true, sort_order: 0 });
-                }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
-                  + Yeni Kampanya Oluştur
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '400px', width: '90vw' }}>
-                <DialogHeader>
-                  <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingCampaign ? 'Kampanya Düzenle' : 'Yeni Kampanya'}</DialogTitle>
-                  <DialogDescription style={{ color: '#64748b' }}>Kampanya bilgilerini girin</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCampaignSubmit} className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Başlık</label>
-                    <Input
-                      value={campaignForm.title}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, title: e.target.value })}
-                      required
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Açıklama</label>
-                    <Textarea
-                      value={campaignForm.description}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, description: e.target.value })}
-                      placeholder="Kampanya açıklaması..."
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Görsel URL</label>
-                    <Input
-                      value={campaignForm.image_url}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, image_url: e.target.value })}
-                      placeholder="https://..."
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İkon</label>
-                    <select
-                      value={campaignForm.icon}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, icon: e.target.value })}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      <option value="🎉">🎉 Kampanya</option>
-                      <option value="🎁">🎁 Hediye</option>
-                      <option value="🏷️">🏷️ İndirim</option>
-                      <option value="⭐">⭐ Özel</option>
-                      <option value="🔥">🔥 Fırsat</option>
-                      <option value="💰">💰 Kazanç</option>
-                    </select>
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Sıra</label>
-                      <Input
-                        type="number"
-                        value={campaignForm.sort_order}
-                        onChange={(e) => setCampaignForm({ ...campaignForm, sort_order: parseInt(e.target.value) })}
-                        style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirimli Fiyat (₺)</label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={campaignForm.discount_price}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, discount_price: parseFloat(e.target.value) })}
-                      placeholder="Örn: 50"
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Ürün Seçimi</label>
-                    <div className="border rounded-lg p-4 max-h-48 overflow-y-auto" style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db' }}>
-                      {products.map((product) => (
-                        <div key={product.id} className="flex items-center gap-2 py-2">
-                          <input
-                            type="checkbox"
-                            id={`product-${product.id}`}
-                            checked={selectedCampaignProducts.includes(product.id)}
-                            onChange={(e) => {
-                              if (e.target.checked) {
-                                setSelectedCampaignProducts([...selectedCampaignProducts, product.id]);
-                              } else {
-                                setSelectedCampaignProducts(selectedCampaignProducts.filter(id => id !== product.id));
-                              }
-                            }}
-                          />
-                          <label htmlFor={`product-${product.id}`} className="text-sm cursor-pointer">
-                            {product.name} - {product.price.toFixed(2)} ₺
-                          </label>
-                        </div>
-                      ))}
-                    </div>
-                    <p className="text-xs text-muted-foreground mt-1">Seçilen ürünler: {selectedCampaignProducts.length}</p>
-                  </div>
-                  <div className="flex items-center justify-between p-4 bg-muted rounded-lg">
-                    <div>
-                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Aktif mi?</label>
-                      <p className="text-sm text-muted-foreground">Kampanya gösterilsin</p>
-                    </div>
-                    <input
-                      type="checkbox"
-                      checked={campaignForm.is_active}
-                      onChange={(e) => setCampaignForm({ ...campaignForm, is_active: e.target.checked })}
-                    />
-                  </div>
-                  <DialogFooter>
-                    <Button type="submit" style={{ backgroundColor: '#3b82f6', color: '#ffffff', padding: '12px 24px' }}>{editingCampaign ? 'Güncelle' : 'Oluştur'}</Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => setCampaignDialogOpen(true)} className="bg-primary hover:bg-primary/90 text-white">
+              + Yeni Kampanya Oluştur
+            </Button>
           </div>
 
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
@@ -1570,18 +1143,14 @@ function AdminMenuContent() {
                 <div className="text-center py-12" style={{ backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '48px' }}>
                   <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎉</div>
                   <p style={{ fontSize: '18px', color: '#64748b', marginBottom: '8px' }}>Henüz kampanya eklenmemiş</p>
-                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Müşterilerinizi kampanyalarla cezbetin</p>
-                  <Button onClick={() => setCampaignDialogOpen(true)} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
-                    İlk Kampanyayı Oluştur
-                  </Button>
+                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Kampanyalarla müşterilerinizi cezbetin</p>
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow style={{ backgroundColor: '#f8fafc' }}>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İkon</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Başlık</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Açıklama</TableHead>
+                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İsim</TableHead>
+                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İndirim</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>Durum</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İşlem</TableHead>
                     </TableRow>
@@ -1589,11 +1158,10 @@ function AdminMenuContent() {
                   <TableBody>
                     {campaigns.map((campaign) => (
                       <TableRow key={campaign.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                        <TableCell className="text-2xl">{campaign.icon}</TableCell>
-                        <TableCell className="font-medium" style={{ color: '#1e293b' }}>{campaign.title}</TableCell>
-                        <TableCell style={{ color: '#64748b' }}>{campaign.description || '-'}</TableCell>
+                        <TableCell className="font-medium" style={{ color: '#1e293b' }}>{campaign.name}</TableCell>
+                        <TableCell>{campaign.discount_value}%</TableCell>
                         <TableCell>
-                          <Badge variant={campaign.is_active ? 'default' : 'secondary'} style={{ 
+                          <Badge style={{ 
                             backgroundColor: campaign.is_active ? '#10b981' : '#6b7280', 
                             color: '#ffffff',
                             padding: '4px 12px',
@@ -1605,10 +1173,10 @@ function AdminMenuContent() {
                         </TableCell>
                         <TableCell>
                           <div className="flex gap-2">
-                            <Button variant="ghost" size="sm" onClick={() => handleEditCampaign(campaign)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
+                            <Button variant="ghost" size="sm" onClick={() => handleEditCampaign(campaign)} className="bg-white text-stone-700 hover:bg-stone-50 border-stone-300">
                               Düzenle
                             </Button>
-                            <Button variant="ghost" size="sm" onClick={() => handleDeleteCampaign(campaign.id)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteCampaign(campaign.id)} className="bg-white text-stone-700 hover:bg-stone-50 border-stone-300">
                               Sil
                             </Button>
                           </div>
@@ -1624,100 +1192,9 @@ function AdminMenuContent() {
       ) : activeTab === 'coupons' ? (
         <div className="space-y-6">
           <div className="flex justify-end" style={{ marginBottom: '16px' }}>
-            <Dialog open={couponDialogOpen} onOpenChange={setCouponDialogOpen}>
-              <DialogTrigger asChild>
-                <Button onClick={() => {
-                  setCouponForm({
-                    code: '',
-                    discountType: 'fixed',
-                    discountValue: 0,
-                    minOrderAmount: 0,
-                    maxDiscountAmount: 0,
-                    usageLimit: 0,
-                  });
-                }} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
-                  + Yeni Kupon Oluştur
-                </Button>
-              </DialogTrigger>
-              <DialogContent className="max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '400px', width: '90vw' }}>
-                <DialogHeader>
-                  <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>Yeni Kupon</DialogTitle>
-                  <DialogDescription style={{ color: '#64748b' }}>Kupon bilgilerini girin</DialogDescription>
-                </DialogHeader>
-                <form onSubmit={handleCouponSubmit} className="space-y-4">
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Kupon Kodu</label>
-                    <Input
-                      value={couponForm.code}
-                      onChange={(e) => setCouponForm({ ...couponForm, code: e.target.value.toUpperCase() })}
-                      required
-                      placeholder="Örn: ORDU50"
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirim Türü</label>
-                    <select
-                      value={couponForm.discountType}
-                      onChange={(e) => setCouponForm({ ...couponForm, discountType: e.target.value as 'fixed' | 'percentage' })}
-                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
-                    >
-                      <option value="fixed">Sabit Tutar (₺)</option>
-                      <option value="percentage">Yüzde (%)</option>
-                    </select>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>İndirim Değeri</label>
-                    <Input
-                      type="number"
-                      step="0.01"
-                      value={couponForm.discountValue}
-                      onChange={(e) => setCouponForm({ ...couponForm, discountValue: parseFloat(e.target.value) })}
-                      required
-                      placeholder="Örn: 50"
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <div className="grid grid-cols-2 gap-4">
-                    <div>
-                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Min. Sipariş Tutarı (₺)</label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={couponForm.minOrderAmount}
-                        onChange={(e) => setCouponForm({ ...couponForm, minOrderAmount: parseFloat(e.target.value) })}
-                        placeholder="0"
-                        style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                      />
-                    </div>
-                    <div>
-                      <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Max. İndirim (₺)</label>
-                      <Input
-                        type="number"
-                        step="0.01"
-                        value={couponForm.maxDiscountAmount}
-                        onChange={(e) => setCouponForm({ ...couponForm, maxDiscountAmount: parseFloat(e.target.value) })}
-                        placeholder="0"
-                        style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                      />
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-sm font-medium" style={{ display: 'block', marginBottom: '8px', color: '#374151' }}>Kullanım Limiti</label>
-                    <Input
-                      type="number"
-                      value={couponForm.usageLimit}
-                      onChange={(e) => setCouponForm({ ...couponForm, usageLimit: parseInt(e.target.value) })}
-                      placeholder="0 (Sınırsız)"
-                      style={{ backgroundColor: '#f9fafb', border: '1px solid #d1d5db', borderRadius: '8px', padding: '12px' }}
-                    />
-                  </div>
-                  <DialogFooter>
-                    <Button type="submit" style={{ backgroundColor: '#3b82f6', color: '#ffffff', padding: '12px 24px' }}>Oluştur</Button>
-                  </DialogFooter>
-                </form>
-              </DialogContent>
-            </Dialog>
+            <Button onClick={() => setCouponDialogOpen(true)} className="bg-primary hover:bg-primary/90 text-white">
+              + Yeni Kupon Oluştur
+            </Button>
           </div>
 
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
@@ -1728,22 +1205,16 @@ function AdminMenuContent() {
             <CardContent style={{ padding: '24px' }}>
               {coupons.length === 0 ? (
                 <div className="text-center py-12" style={{ backgroundColor: '#f1f5f9', borderRadius: '8px', padding: '48px' }}>
-                  <div style={{ fontSize: '48px', marginBottom: '16px' }}>🏷️</div>
+                  <div style={{ fontSize: '48px', marginBottom: '16px' }}>🎟️</div>
                   <p style={{ fontSize: '18px', color: '#64748b', marginBottom: '8px' }}>Henüz kupon eklenmemiş</p>
-                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Müşterilerinizi kuponlarla ödüllendirin</p>
-                  <Button onClick={() => setCouponDialogOpen(true)} style={{ backgroundColor: '#10b981', color: '#ffffff', padding: '12px 24px', fontSize: '16px' }}>
-                    İlk Kuponu Oluştur
-                  </Button>
+                  <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Kuponlarla müşterilerinizi ödüllendirin</p>
                 </div>
               ) : (
                 <Table>
                   <TableHeader>
                     <TableRow style={{ backgroundColor: '#f8fafc' }}>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>Kod</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Tür</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Değer</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Min. Tutar</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Kullanım</TableHead>
+                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İndirim</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>Durum</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İşlem</TableHead>
                     </TableRow>
@@ -1760,21 +1231,12 @@ function AdminMenuContent() {
                             borderRadius: '9999px',
                             fontSize: '12px'
                           }}>
-                            {coupon.discount_type === 'fixed' ? '₺' : '%'}
+                            {coupon.discount_type === 'fixed' ? 'Sabit' : 'Yüzde'}
                           </Badge>
-                        </TableCell>
-                        <TableCell style={{ color: '#059669', fontWeight: '600' }}>
-                          {coupon.discount_type === 'fixed' 
-                            ? `${coupon.discount_value.toFixed(2)} ₺`
-                            : `%${coupon.discount_value}`
-                          }
-                        </TableCell>
-                        <TableCell style={{ color: '#64748b' }}>{coupon.min_order_amount || 0} ₺</TableCell>
-                        <TableCell style={{ color: '#64748b' }}>
-                          {coupon.usage_limit ? `${coupon.used_count}/${coupon.usage_limit}` : 'Sınırsız'}
+                          <span className="ml-2">{coupon.discount_value}</span>
                         </TableCell>
                         <TableCell>
-                          <Badge variant={coupon.is_active ? 'default' : 'secondary'} style={{ 
+                          <Badge style={{ 
                             backgroundColor: coupon.is_active ? '#10b981' : '#6b7280', 
                             color: '#ffffff',
                             padding: '4px 12px',
@@ -1785,7 +1247,7 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => handleDeleteCoupon(coupon.id)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
+                          <Button variant="ghost" size="sm" onClick={() => handleDeleteCoupon(coupon.id)} className="bg-white text-stone-700 hover:bg-stone-50 border-stone-300">
                             Sil
                           </Button>
                         </TableCell>
@@ -1798,47 +1260,6 @@ function AdminMenuContent() {
           </Card>
         </div>
       ) : null}
-
-      {/* Sticky Bottom Navigation for Mobile */}
-      <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
-        <div className="flex justify-around py-3">
-          <button
-            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
-            className="flex flex-col items-center gap-1 text-sm"
-          >
-            <span className="text-xl">📋</span>
-            <span>Siparişler</span>
-          </button>
-          <button
-            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
-            className="flex flex-col items-center gap-1 text-sm"
-          >
-            <span className="text-xl">🪑</span>
-            <span>Masalar</span>
-          </button>
-          <button
-            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="flex flex-col items-center gap-1 text-sm"
-          >
-            <span className="text-xl">🍳</span>
-            <span>Mutfak</span>
-          </button>
-          <button
-            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="flex flex-col items-center gap-1 text-sm"
-          >
-            <span className="text-xl">🍺</span>
-            <span>Bar</span>
-          </button>
-          <button
-            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="flex flex-col items-center gap-1 text-sm"
-          >
-            <span className="text-xl">📊</span>
-            <span>Analitik</span>
-          </button>
-        </div>
-      </div>
     </div>
   );
 }

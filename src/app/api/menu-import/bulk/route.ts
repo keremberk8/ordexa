@@ -35,18 +35,23 @@ export async function POST(request: NextRequest) {
     const errors: string[] = [];
 
     for (const product of products) {
-      const categoryId = categoryMap.get(product.kategori);
+      // Support both old format (kategori/urun/fiyat) and new format (category/name/price)
+      const categoryName = product.kategori || product.category;
+      const productName = product.urun || product.name;
+      const productPrice = product.fiyat || product.price;
+      
+      const categoryId = categoryMap.get(categoryName);
       
       if (!categoryId) {
-        errors.push(`${product.urun} için kategori bulunamadı: ${product.kategori}`);
+        errors.push(`${productName} için kategori bulunamadı: ${categoryName}`);
         continue;
       }
 
       const productInput = {
         cafeId,
-        name: product.urun,
+        name: productName,
         description: '',
-        price: product.fiyat,
+        price: productPrice,
         category_id: categoryId,
         image_url: '',
         is_available: true,
