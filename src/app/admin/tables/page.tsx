@@ -69,26 +69,27 @@ function AdminTablesContent() {
     async function fetchData() {
       setLoading(true);
       
-      // Hard coded cafe fetch with fallback mechanism
+      // Hard coded cafe fetch with fallback mechanism - BYPASS auth session if missing
       const supabase = createClient();
-      const { data: sessionData } = await supabase.auth.getSession();
-      let targetCafeId: string | null = cafeId;
+      let targetCafeId: string | null = cafeId || null;
       
+      // Try to get from auth session first
+      const { data: sessionData } = await supabase.auth.getSession();
       if (sessionData?.session?.user) {
         // 1. Önce profili dene
         let { data: profile } = await supabase.from('profiles').select('cafe_id').eq('id', sessionData.session.user.id).single();
         if (profile?.cafe_id) {
           targetCafeId = profile.cafe_id;
         }
+      }
 
-        // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
-        if (!targetCafeId) {
-          const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
-          if (anyCafe && anyCafe.length > 0) {
-            targetCafeId = anyCafe[0].id;
-            setCafeSlug(anyCafe[0].slug);
-            localStorage.setItem('cafeSlug', anyCafe[0].slug);
-          }
+      // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
+      if (!targetCafeId) {
+        const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
+        if (anyCafe && anyCafe.length > 0) {
+          targetCafeId = anyCafe[0].id;
+          setCafeSlug(anyCafe[0].slug);
+          localStorage.setItem('cafeSlug', anyCafe[0].slug);
         }
       }
       

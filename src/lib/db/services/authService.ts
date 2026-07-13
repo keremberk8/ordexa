@@ -270,6 +270,29 @@ export async function createCafe(input: CreateCafeInput): Promise<ServiceResult<
 }
 
 /**
+ * Toggle cafe status (active/inactive)
+ */
+export async function toggleCafeStatus(cafeId: string, isActive: boolean): Promise<ServiceResult<void>> {
+  const supabase = createClient();
+
+  const { error } = await supabase
+    .from('cafes')
+    .update({ is_active: isActive })
+    .eq('id', cafeId);
+
+  if (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: 'Kafe durumu güncellenemedi',
+      details: error.message,
+    };
+    return { ok: false, error: serviceError };
+  }
+
+  return { ok: true, data: undefined };
+}
+
+/**
  * Get cafe by slug
  */
 export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafeRow>> {

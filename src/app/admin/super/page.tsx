@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAllCafes, createCafe, CreateCafeInput } from '@/lib/db/services/authService';
+import { getAllCafes, createCafe, toggleCafeStatus, CreateCafeInput } from '@/lib/db/services/authService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -71,6 +71,16 @@ function SuperAdminContent() {
 
   const handleImpersonate = (cafeId: string, cafeSlug: string) => {
     router.push(`/admin/orders?cafe_id=${cafeId}`);
+  };
+
+  const handleToggleStatus = async (cafeId: string, currentStatus: boolean) => {
+    const result = await toggleCafeStatus(cafeId, !currentStatus);
+    if (result.ok) {
+      // Refresh cafes list
+      fetchCafes();
+    } else {
+      setError(result.error.message);
+    }
   };
 
   const handleLogout = () => {
@@ -188,13 +198,22 @@ function SuperAdminContent() {
                       {new Date(cafe.created_at).toLocaleDateString('tr-TR')}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        size="sm"
-                        onClick={() => handleImpersonate(cafe.id, cafe.slug)}
-                        className="gap-1"
-                      >
-                        👁️ Sistemi Denetle
-                      </Button>
+                      <div className="flex gap-2">
+                        <Button
+                          size="sm"
+                          variant={cafe.is_active ? 'destructive' : 'default'}
+                          onClick={() => handleToggleStatus(cafe.id, cafe.is_active)}
+                        >
+                          {cafe.is_active ? 'Pasif Yap' : 'Aktif Yap'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => handleImpersonate(cafe.id, cafe.slug)}
+                          className="gap-1"
+                        >
+                          👁️ Denetle
+                        </Button>
+                      </div>
                     </TableCell>
                   </TableRow>
                 ))}

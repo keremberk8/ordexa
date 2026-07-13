@@ -90,7 +90,6 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
       .from('cafes')
       .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active')
       .eq('id', cafeId)
-      .eq('is_active', true)
       .is('deleted_at', null)
       .single();
 
@@ -146,7 +145,6 @@ export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNu
       .from('cafes')
       .select('id')
       .eq('slug', cafeSlug)
-      .eq('is_active', true)
       .is('deleted_at', null)
       .single();
 

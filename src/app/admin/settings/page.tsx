@@ -48,48 +48,53 @@ function SettingsContent() {
       try {
         const supabase = createClient();
         
-        // Hard coded cafe fetch with fallback mechanism
+        // Hard coded cafe fetch with fallback mechanism - BYPASS auth session if missing
+        let finalCafeId: string | null = cafeId || null;
+        
+        // Try to get from auth session first
         const { data: sessionData } = await supabase.auth.getSession();
         if (sessionData?.session?.user) {
           // 1. Önce profili dene
           let { data: profile } = await supabase.from('profiles').select('cafe_id').eq('id', sessionData.session.user.id).single();
-          let finalCafeId: string | null = profile?.cafe_id || null;
-
-          // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
-          if (!finalCafeId) {
-            const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
-            if (anyCafe && anyCafe.length > 0) {
-              finalCafeId = anyCafe[0].id;
-            }
+          if (profile?.cafe_id) {
+            finalCafeId = profile.cafe_id;
           }
-          
-          // Bulunan garanti cafe bilgisiyle state'i doldur ve localStorage'a kesin olarak yaz!
-          if (finalCafeId) {
-            const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
-            if (finalCafe) {
-              setSettings({
-                name: finalCafe.name || '',
-                description: finalCafe.description || '',
-                address: finalCafe.address || '',
-                phone: finalCafe.phone || '',
-                email: finalCafe.email || '',
-                taxRate: finalCafe.tax_rate || 18,
-                showTax: finalCafe.show_tax !== false,
-                currency: finalCafe.currency || '₺',
-                closingTime: '23:00',
-                enableWaiterCall: true,
-                enableOnlineOrders: true,
-                enableBillRequest: true,
-                minimumOrderAmount: 0,
-                welcomeMessage: '',
-                cafeTitle: finalCafe.name || '',
-                cafeSubtitle: finalCafe.description || '',
-              });
-              localStorage.setItem('cafeSlug', finalCafe.slug);
-            }
+        }
+
+        // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
+        if (!finalCafeId) {
+          const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
+          if (anyCafe && anyCafe.length > 0) {
+            finalCafeId = anyCafe[0].id;
+          }
+        }
+        
+        // Bulunan garanti cafe bilgisiyle state'i doldur ve localStorage'a kesin olarak yaz!
+        if (finalCafeId) {
+          const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
+          if (finalCafe) {
+            setSettings({
+              name: finalCafe.name || '',
+              description: finalCafe.description || '',
+              address: finalCafe.address || '',
+              phone: finalCafe.phone || '',
+              email: finalCafe.email || '',
+              taxRate: finalCafe.tax_rate || 18,
+              showTax: finalCafe.show_tax !== false,
+              currency: finalCafe.currency || '₺',
+              closingTime: '23:00',
+              enableWaiterCall: true,
+              enableOnlineOrders: true,
+              enableBillRequest: true,
+              minimumOrderAmount: 0,
+              welcomeMessage: '',
+              cafeTitle: finalCafe.name || '',
+              cafeSubtitle: finalCafe.description || '',
+            });
+            localStorage.setItem('cafeSlug', finalCafe.slug);
           }
         } else {
-          setError("Kullanıcı oturumu bulunamadı");
+          setError("Kafe bilgisi bulunamadı");
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Bir hata oluştu');
