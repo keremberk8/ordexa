@@ -122,14 +122,23 @@ function KitchenContent() {
     const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
     
     if (result.ok) {
-      setOrders(orders.map(order => 
-        order.id === orderId ? { ...order, status: newStatus } : order
-      ));
+      // If order is cancelled or completed, remove from active orders list
+      if (newStatus === ORDER_STATUSES.CANCELLED || newStatus === ORDER_STATUSES.COMPLETED) {
+        setOrders(orders.filter(order => order.id !== orderId));
+      } else {
+        setOrders(orders.map(order => 
+          order.id === orderId ? { ...order, status: newStatus } : order
+        ));
+      }
     } else {
       alert(`Hata: ${result.error.message}`);
     }
     
     setUpdatingOrderId(null);
+  };
+
+  const handleRemoveFromList = (orderId: string) => {
+    setOrders(orders.filter(order => order.id !== orderId));
   };
 
   if (loading) {
@@ -212,12 +221,23 @@ function KitchenContent() {
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">
                   <CardTitle className="text-lg">Masa {order.table_id ? order.table_id.toString().slice(0, 8) : 'Bilinmiyor'}</CardTitle>
-                  <Badge 
-                    variant={order.status === 'pending' ? 'destructive' : 'default'}
-                    className={order.status === 'pending' ? 'bg-orange-500' : 'bg-green-500'}
-                  >
-                    {order.status === 'pending' ? 'Bekliyor' : order.status === 'preparing' ? 'Hazırlanıyor' : 'Hazır'}
-                  </Badge>
+                  <div className="flex items-center gap-2">
+                    <Badge 
+                      variant={order.status === 'pending' ? 'destructive' : 'default'}
+                      className={order.status === 'pending' ? 'bg-orange-500' : 'bg-green-500'}
+                    >
+                      {order.status === 'pending' ? 'Bekliyor' : order.status === 'preparing' ? 'Hazırlanıyor' : 'Hazır'}
+                    </Badge>
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => handleRemoveFromList(order.id)}
+                      className="h-8 w-8 p-0 text-red-600 hover:text-red-700 hover:bg-red-50"
+                      title="Listeden Kaldır"
+                    >
+                      ✕
+                    </Button>
+                  </div>
                 </div>
                 <CardDescription>
                   {new Date(order.created_at).toLocaleTimeString('tr-TR')}

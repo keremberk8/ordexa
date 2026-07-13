@@ -74,10 +74,16 @@ function AdminTablesContent() {
 
       setLoading(true);
       
-      // Fetch cafe slug for QR codes
-      const cafeResult = await getCafeById(cafeId);
-      if (cafeResult.ok) {
-        setCafeSlug(cafeResult.data.slug);
+      // Fetch cafe slug for QR codes - retry if fails
+      try {
+        const cafeResult = await getCafeById(cafeId);
+        if (cafeResult.ok && cafeResult.data.slug) {
+          setCafeSlug(cafeResult.data.slug);
+        } else if (!cafeResult.ok) {
+          console.error('Failed to fetch cafe slug:', cafeResult.error);
+        }
+      } catch (error) {
+        console.error('Error fetching cafe slug:', error);
       }
       
       const [tablesResult, allTablesResult] = await Promise.all([
@@ -299,6 +305,19 @@ function AdminTablesContent() {
   };
 
   const handleQrPrint = (table: TableAdminSelect) => {
+    if (!cafeSlug && cafeId) {
+      // Try to fetch cafe slug again before printing
+      getCafeById(cafeId).then(result => {
+        if (result.ok && result.data.slug) {
+          setCafeSlug(result.data.slug);
+          setTimeout(() => handleQrPrint(table), 100);
+        } else {
+          alert('Kafe slug bulunamadı. Lütfen sayfayı yenileyin.');
+        }
+      });
+      return;
+    }
+
     const qrUrl = generateQrUrl(table.table_number);
     const printContent = `
       <div style="text-align: center; font-family: Arial, sans-serif; padding: 20px; width: 300px; margin: 0 auto;">

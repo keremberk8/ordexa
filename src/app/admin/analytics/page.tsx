@@ -20,6 +20,7 @@ interface ProductSales {
   department: string;
   stockQuantity: number;
   minStockThreshold: number;
+  icon: string;
 }
 
 interface AnalyticsData {
@@ -84,6 +85,7 @@ function AnalyticsContent() {
             department: (product as any).department || 'kitchen',
             stockQuantity: (product as any).stock_quantity || 0,
             minStockThreshold: (product as any).min_stock_threshold || 10,
+            icon: (product as any).icon || '🍽️',
           });
         });
 
@@ -270,11 +272,82 @@ function AnalyticsContent() {
           </CardContent>
         </Card>
 
+        {/* Anlık Stok & Ürün Takip Paneli */}
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              📦 Anlık Stok & Ürün Takip Paneli
+            </CardTitle>
+            <CardDescription>Stok durumu ve ürün bilgileri</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>İkon</TableHead>
+                  <TableHead>Ürün</TableHead>
+                  <TableHead>Stok</TableHead>
+                  <TableHead>Departman</TableHead>
+                  <TableHead>Durum</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {analytics?.lowStock.length === 0 && analytics?.recommendations.length === 0 ? (
+                  <TableRow>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">
+                      Stok seviyesi normal
+                    </TableCell>
+                  </TableRow>
+                ) : (
+                  <>
+                    {analytics?.lowStock.map((product) => (
+                      <TableRow key={product.productId}>
+                        <TableCell className="text-2xl">{product.icon}</TableCell>
+                        <TableCell className="font-medium">{product.productName}</TableCell>
+                        <TableCell className={product.stockQuantity === 0 ? 'text-red-600 font-bold' : 'text-orange-600'}>
+                          {product.stockQuantity === 0 ? 'Tükendi' : product.stockQuantity}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
+                            {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={product.stockQuantity === 0 ? 'destructive' : 'default'}>
+                            {product.stockQuantity === 0 ? 'Kritik' : 'Düşük'}
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                    {analytics?.recommendations.filter(r => !analytics?.lowStock.find(l => l.productId === r.productId)).map((product) => (
+                      <TableRow key={product.productId}>
+                        <TableCell className="text-2xl">{product.icon}</TableCell>
+                        <TableCell className="font-medium">{product.productName}</TableCell>
+                        <TableCell className="text-orange-600">{product.stockQuantity}</TableCell>
+                        <TableCell>
+                          <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
+                            {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline" className="bg-blue-50">
+                            Öneri
+                          </Badge>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </>
+                )}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+
         {/* Düşük Stok */}
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
-              ⚠️ Düşük Stok
+              ⚠️ Düşük Stok (Detaylı)
             </CardTitle>
             <CardDescription>Stok seviyesi kritik olan ürünler</CardDescription>
           </CardHeader>
@@ -405,46 +478,6 @@ function AnalyticsContent() {
           )}
         </CardContent>
       </Card>
-    </div>
-
-    {/* Sticky Bottom Navigation for Mobile */}
-    <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
-      <div className="flex justify-around py-3">
-        <button
-          onClick={() => window.history.back()}
-          className="flex flex-col items-center gap-1 text-sm"
-        >
-          <span className="text-xl">📋</span>
-          <span>Siparişler</span>
-        </button>
-        <button
-          onClick={() => window.history.back()}
-          className="flex flex-col items-center gap-1 text-sm"
-        >
-          <span className="text-xl">🪑</span>
-          <span>Masalar</span>
-        </button>
-        <button
-          onClick={() => window.history.back()}
-          className="flex flex-col items-center gap-1 text-sm"
-        >
-          <span className="text-xl">🍳</span>
-          <span>Mutfak</span>
-        </button>
-        <button
-          onClick={() => window.history.back()}
-          className="flex flex-col items-center gap-1 text-sm"
-        >
-          <span className="text-xl">🍺</span>
-          <span>Bar</span>
-        </button>
-        <button
-          className="flex flex-col items-center gap-1 text-sm text-primary"
-        >
-          <span className="text-xl">📊</span>
-          <span>Analitik</span>
-        </button>
-      </div>
     </div>
     </>
   );
