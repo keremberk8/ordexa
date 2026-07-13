@@ -55,6 +55,7 @@ export async function getPendingServiceCalls(cafeId: string): Promise<ServiceRes
     .select('*, tables(table_number, name)')
     .eq('cafe_id', cafeId)
     .eq('status', 'pending')
+    .eq('is_resolved', false)
     .order('created_at', { ascending: false });
 
   if (error) {

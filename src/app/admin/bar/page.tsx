@@ -34,7 +34,7 @@ function BarContent() {
 
       setLoading(true);
       
-      const ordersResult = await getOrdersByCafe(cafeId);
+      const ordersResult = await getOrdersByCafe(cafeId, true);
       
       if (ordersResult.ok) {
         // Filter orders for bar items only

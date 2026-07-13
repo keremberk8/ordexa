@@ -167,9 +167,10 @@ export async function submitPublicOrder(input: unknown): Promise<ServiceResult<u
 /**
  * Get all orders for a specific cafe (admin function)
  * @param cafeId - The UUID of the cafe
+ * @param excludeCancelledCompleted - Whether to exclude cancelled and completed orders
  * @returns ServiceResult with array of orders or error
  */
-export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<OrderAdminSelect[]>> {
+export async function getOrdersByCafe(cafeId: string, excludeCancelledCompleted: boolean = false): Promise<ServiceResult<OrderAdminSelect[]>> {
   // Validate cafeId with Zod
   const validationResult = CafeIdSchema.safeParse(cafeId);
   
@@ -185,7 +186,7 @@ export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<Ord
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
+    let query = supabase
       .from('orders')
       .select(`
         id,
@@ -207,8 +208,14 @@ export async function getOrdersByCafe(cafeId: string): Promise<ServiceResult<Ord
         updated_at,
         completed_at
       `)
-      .eq('cafe_id', cafeId)
-      .order('created_at', { ascending: false });
+      .eq('cafe_id', cafeId);
+
+    // Add filter to exclude cancelled and completed orders if requested
+    if (excludeCancelledCompleted) {
+      query = query.not('status', 'in', '("cancelled","completed")');
+    }
+
+    const { data, error } = await query.order('created_at', { ascending: false });
 
     if (error) {
       const serviceError: ServiceError = {

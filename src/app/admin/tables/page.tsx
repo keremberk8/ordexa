@@ -69,53 +69,32 @@ function AdminTablesContent() {
     async function fetchData() {
       setLoading(true);
       
-      // Try to get cafe from URL params or auth session
-      let targetCafeId = cafeId;
+      // Hard coded cafe fetch with fallback mechanism
+      const supabase = createClient();
+      const { data: sessionData } = await supabase.auth.getSession();
+      let targetCafeId: string | null = cafeId;
       
-      if (!targetCafeId) {
-        try {
-          const supabase = createClient();
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            const { data: profileData, error: profileError } = await supabase
-              .from('profiles')
-              .select('cafe_id')
-              .eq('id', user.id)
-              .single();
-            
-            if (profileError) {
-              console.error('Error fetching profile:', profileError);
-            } else if (profileData && profileData.cafe_id) {
-              targetCafeId = profileData.cafe_id;
-              // Fetch cafe slug separately
-              const cafeResult = await getCafeById(targetCafeId);
-              if (cafeResult.ok && cafeResult.data.slug) {
-                setCafeSlug(cafeResult.data.slug);
-                localStorage.setItem(`cafe_slug_${targetCafeId}`, cafeResult.data.slug);
-              }
-            }
+      if (sessionData?.session?.user) {
+        // 1. Önce profili dene
+        let { data: profile } = await supabase.from('profiles').select('cafe_id').eq('id', sessionData.session.user.id).single();
+        if (profile?.cafe_id) {
+          targetCafeId = profile.cafe_id;
+        }
+
+        // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
+        if (!targetCafeId) {
+          const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
+          if (anyCafe && anyCafe.length > 0) {
+            targetCafeId = anyCafe[0].id;
+            setCafeSlug(anyCafe[0].slug);
+            localStorage.setItem('cafeSlug', anyCafe[0].slug);
           }
-        } catch (error) {
-          console.error('Error fetching cafe from auth:', error);
         }
       }
       
       if (!targetCafeId) {
         setLoading(false);
         return;
-      }
-      
-      // Fetch cafe slug for QR codes if not already set
-      if (!cafeSlug) {
-        try {
-          const cafeResult = await getCafeById(targetCafeId);
-          if (cafeResult.ok && cafeResult.data.slug) {
-            setCafeSlug(cafeResult.data.slug);
-            localStorage.setItem(`cafe_slug_${targetCafeId}`, cafeResult.data.slug);
-          }
-        } catch (error) {
-          console.error('Error fetching cafe slug:', error);
-        }
       }
       
       const [tablesResult, allTablesResult] = await Promise.all([

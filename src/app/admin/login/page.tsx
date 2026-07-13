@@ -55,7 +55,7 @@ function LoginContent() {
     <div className="min-h-screen bg-gradient-to-br from-primary/10 to-primary/5 flex items-center justify-center p-4">
       <Card className="w-full max-w-md">
         <CardHeader className="text-center">
-          <CardTitle className="text-2xl">🍽️ Adisyo Admin</CardTitle>
+          <CardTitle className="text-2xl">🍽️ Ordexa Admin</CardTitle>
           <CardDescription>
             Kafe yönetim paneline giriş yapın
           </CardDescription>

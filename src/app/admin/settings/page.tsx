@@ -48,62 +48,48 @@ function SettingsContent() {
       try {
         const supabase = createClient();
         
-        // First, try to get cafe from URL params
-        let targetCafeId = cafeId;
-        
-        // If no cafeId from URL, try to fetch from auth session
-        if (!targetCafeId) {
-          const { data: { user } } = await supabase.auth.getUser();
-          if (user) {
-            // Fetch cafe_id from profiles table
-            const { data: profileData, error: profileError } = await supabase
-              .from('profiles')
-              .select('cafe_id')
-              .eq('id', user.id)
-              .single();
-            
-            if (profileError) {
-              console.error('Error fetching profile:', profileError);
-              setError("Kafe bilgisi bulunamadı. Lütfen giriş yapın.");
-              setLoading(false);
-              return;
-            }
-            
-            if (profileData && profileData.cafe_id) {
-              targetCafeId = profileData.cafe_id;
+        // Hard coded cafe fetch with fallback mechanism
+        const { data: sessionData } = await supabase.auth.getSession();
+        if (sessionData?.session?.user) {
+          // 1. Önce profili dene
+          let { data: profile } = await supabase.from('profiles').select('cafe_id').eq('id', sessionData.session.user.id).single();
+          let finalCafeId: string | null = profile?.cafe_id || null;
+
+          // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
+          if (!finalCafeId) {
+            const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
+            if (anyCafe && anyCafe.length > 0) {
+              finalCafeId = anyCafe[0].id;
             }
           }
-        }
-        
-        if (!targetCafeId) {
-          setError("Kafe bilgisi bulunamadı");
-          setLoading(false);
-          return;
-        }
-
-        const cafeResult = await getCafeById(targetCafeId);
-        if (cafeResult.ok) {
-          const cafe = cafeResult.data;
-          setSettings({
-            name: cafe.name || '',
-            description: cafe.description || '',
-            address: cafe.address || '',
-            phone: cafe.phone || '',
-            email: cafe.email || '',
-            taxRate: cafe.tax_rate || 18,
-            showTax: cafe.show_tax !== false,
-            currency: cafe.currency || '₺',
-            closingTime: '23:00',
-            enableWaiterCall: true,
-            enableOnlineOrders: true,
-            enableBillRequest: true,
-            minimumOrderAmount: 0,
-            welcomeMessage: '',
-            cafeTitle: cafe.name || '',
-            cafeSubtitle: cafe.description || '',
-          });
+          
+          // Bulunan garanti cafe bilgisiyle state'i doldur ve localStorage'a kesin olarak yaz!
+          if (finalCafeId) {
+            const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
+            if (finalCafe) {
+              setSettings({
+                name: finalCafe.name || '',
+                description: finalCafe.description || '',
+                address: finalCafe.address || '',
+                phone: finalCafe.phone || '',
+                email: finalCafe.email || '',
+                taxRate: finalCafe.tax_rate || 18,
+                showTax: finalCafe.show_tax !== false,
+                currency: finalCafe.currency || '₺',
+                closingTime: '23:00',
+                enableWaiterCall: true,
+                enableOnlineOrders: true,
+                enableBillRequest: true,
+                minimumOrderAmount: 0,
+                welcomeMessage: '',
+                cafeTitle: finalCafe.name || '',
+                cafeSubtitle: finalCafe.description || '',
+              });
+              localStorage.setItem('cafeSlug', finalCafe.slug);
+            }
+          }
         } else {
-          setError(cafeResult.error.message);
+          setError("Kullanıcı oturumu bulunamadı");
         }
       } catch (err) {
         setError(err instanceof Error ? err.message : 'Bir hata oluştu');

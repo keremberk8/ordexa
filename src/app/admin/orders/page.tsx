@@ -338,7 +338,7 @@ function AdminOrdersContent() {
       printWindow.document.write(`
         <html>
           <head>
-            <title>Adisyon Fişi - ${selectedOrder.order_number}</title>
+            <title>Ordexa Fişi - ${selectedOrder.order_number}</title>
             <style>
               body { margin: 0; padding: 20px; }
               @media print {
@@ -819,7 +819,7 @@ function AdminOrdersContent() {
       <Dialog open={receiptModalOpen} onOpenChange={setReceiptModalOpen}>
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>Adisyon Fişi</DialogTitle>
+            <DialogTitle>Ordexa Fişi</DialogTitle>
             <DialogDescription>Sipariş #{selectedOrder?.order_number}</DialogDescription>
           </DialogHeader>
           {selectedOrder && (
