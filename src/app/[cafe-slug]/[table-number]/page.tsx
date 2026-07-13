@@ -78,6 +78,7 @@ function CafeMenuContent() {
   const [tableId, setTableId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [cafeIsActive, setCafeIsActive] = useState(true);
   
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<'all' | 'featured' | 'today'>('all');
@@ -118,6 +119,7 @@ function CafeMenuContent() {
         
         setCafe(cafeResult.data);
         setCafeId(cafeResult.data.id);
+        setCafeIsActive(cafeResult.data.is_active !== false);
 
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
@@ -353,6 +355,23 @@ function CafeMenuContent() {
             <p className="text-muted-foreground">{error}</p>
           </CardContent>
         </Card>
+      </div>
+    );
+  }
+
+  if (!cafeIsActive) {
+    return (
+      <div className="flex items-center justify-center min-h-screen bg-stone-900 p-4">
+        <div className="bg-white border-2 border-orange-500 rounded-2xl p-8 max-w-md w-full text-center shadow-2xl">
+          <div className="text-6xl mb-4">⚠️</div>
+          <h1 className="text-2xl font-bold text-stone-900 mb-2">Müessese Geçici Olarak Siparişe Kapalıdır</h1>
+          <p className="text-stone-600 mb-6">
+            Sistemimiz şu an yeni sipariş alımına kapatılmıştır. Lütfen daha sonra tekrar deneyiniz veya garsona danışınız.
+          </p>
+          <div className="p-3 bg-stone-100 rounded-lg text-xs font-semibold text-stone-500 tracking-wide">
+            MASA: {decodeURIComponent(tableNumber).toUpperCase()}
+          </div>
+        </div>
       </div>
     );
   }

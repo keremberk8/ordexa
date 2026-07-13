@@ -1,87 +1,64 @@
-import { NextRequest, NextResponse } from 'next/server';
-import { createCategoriesBulkForCafe } from '@/lib/db/services/categoryService';
-import { createProduct } from '@/lib/db/services/productService';
+import { NextResponse } from 'next/server';
+import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
+import { cookies } from 'next/headers';
 
-export async function POST(request: NextRequest) {
+export async function POST(request: Request) {
   try {
-    const body = await request.json();
-    const { cafeId, categories, products } = body;
+    const supabase = createRouteHandlerClient({ cookies });
+    const { products, cafeId } = await request.json();
 
-    if (!cafeId || !categories || !products) {
-      return NextResponse.json(
-        { error: 'Eksik parametreler' },
-        { status: 400 }
-      );
+    if (!products || !Array.isArray(products) || products.length === 0 || !cafeId) {
+      return NextResponse.json({ error: 'Veri seti veya Cafe ID eksik', created: 0 }, { status: 400 });
     }
 
-    // Create categories first
-    const categoriesResult = await createCategoriesBulkForCafe(cafeId, categories);
-    
-    if (!categoriesResult.ok) {
-      return NextResponse.json(
-        { error: 'Kategori oluşturma hatası: ' + categoriesResult.error.message },
-        { status: 500 }
-      );
-    }
+    const uniqueCategories = Array.from(new Set(products.map(p => p.category || p.category_name || p.kategori)));
+    const categoryMap: Record<string, string> = {};
 
-    // Create category name to ID mapping
-    const categoryMap = new Map<string, string>();
-    categoriesResult.data.forEach(category => {
-      categoryMap.set(category.name, category.id);
-    });
+    for (const catName of uniqueCategories) {
+      const { data: catData } = await supabase
+        .from('categories')
+        .select('id')
+        .eq('cafe_id', cafeId)
+        .eq('name', catName)
+        .maybeSingle();
 
-    // Create products
-    let createdProductsCount = 0;
-    const errors: string[] = [];
-
-    for (const product of products) {
-      // Support both old format (kategori/urun/fiyat) and new format (category/name/price)
-      const categoryName = product.kategori || product.category;
-      const productName = product.urun || product.name;
-      const productPrice = product.fiyat || product.price;
-      
-      const categoryId = categoryMap.get(categoryName);
-      
-      if (!categoryId) {
-        errors.push(`${productName} için kategori bulunamadı: ${categoryName}`);
-        continue;
-      }
-
-      const productInput = {
-        cafeId,
-        name: productName,
-        description: '',
-        price: productPrice,
-        category_id: categoryId,
-        image_url: '',
-        is_available: true,
-        is_featured: false,
-        sort_order: 0,
-        department: product.departman || 'kitchen',
-        stock: product.stock || 0,
-      };
-
-      const result = await createProduct(productInput);
-      
-      if (result.ok) {
-        createdProductsCount++;
+      if (catData?.id) {
+        categoryMap[catName] = catData.id;
       } else {
-        errors.push(`${product.urun} oluşturulamadı: ${result.error.message}`);
+        const { data: newCat, error: insCatErr } = await supabase
+          .from('categories')
+          .insert({ name: catName, cafe_id: cafeId })
+          .select('id')
+          .single();
+          
+        if (insCatErr) throw insCatErr;
+        categoryMap[catName] = newCat.id;
       }
     }
 
-    return NextResponse.json({
-      success: true,
-      createdCategories: categoriesResult.data.length,
-      createdProducts: createdProductsCount,
-      errors: errors.length > 0 ? errors : undefined,
+    const productsToInsert = products.map(p => ({
+      name: p.name || p.urun,
+      price: Number(p.price || p.fiyat) || 0,
+      stock: Number(p.stock) || 0,
+      department: p.department || p.departman || 'kitchen',
+      icon: p.icon || '🍽️',
+      category_id: categoryMap[p.category || p.category_name || p.kategori],
+      cafe_id: cafeId
+    }));
+
+    const { data: insertedData, error: prodError } = await supabase
+      .from('products')
+      .insert(productsToInsert)
+      .select('id');
+
+    if (prodError) throw prodError;
+
+    return NextResponse.json({ 
+      success: true, 
+      created: insertedData?.length || 0 
     });
 
-  } catch (error) {
-    console.error('Bulk import error:', error);
-    return NextResponse.json(
-      { error: 'İçe aktarma hatası' },
-      { status: 500 }
-    );
+  } catch (error: any) {
+    return NextResponse.json({ error: error.message, created: 0 }, { status: 500 });
   }
 }

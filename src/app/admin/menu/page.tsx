@@ -64,6 +64,7 @@ function AdminMenuContent() {
   const [products, setProducts] = useState<ProductAdminSelect[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'categories' | 'products' | 'campaigns' | 'coupons'>('categories');
+  const [cafeIsActive, setCafeIsActive] = useState(true);
   const [productAddMethod, setProductAddMethod] = useState<'manual' | 'bulk' | 'ocr'>('manual');
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [productDialogOpen, setProductDialogOpen] = useState(false);
@@ -812,6 +813,55 @@ function AdminMenuContent() {
           </Button>
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
         </div>
+        <div className="flex items-center gap-4">
+          <div className="flex items-center gap-2">
+            <span className="text-sm font-medium" style={{ color: '#64748b' }}>Kafe Durumu:</span>
+            <button
+              onClick={async () => {
+                const newStatus = !cafeIsActive;
+                setCafeIsActive(newStatus);
+                
+                try {
+                  const response = await fetch('/api/cafe/toggle-status', {
+                    method: 'POST',
+                    headers: {
+                      'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({
+                      cafeId,
+                      isActive: newStatus,
+                    }),
+                  });
+
+                  const result = await response.json();
+
+                  if (!result.success) {
+                    alert('Kafe durumu güncellenemedi: ' + result.error);
+                    setCafeIsActive(!newStatus); // Revert on error
+                  }
+                } catch (error) {
+                  console.error('Toggle cafe status error:', error);
+                  alert('Sunucu hatası');
+                  setCafeIsActive(!newStatus); // Revert on error
+                }
+              }}
+              className={`w-12 h-6 rounded-full transition-colors ${
+                cafeIsActive ? 'bg-green-500' : 'bg-stone-300'
+              }`}
+              style={{ position: 'relative' }}
+            >
+              <span
+                className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform ${
+                  cafeIsActive ? 'translate-x-6' : 'translate-x-1'
+                }`}
+                style={{ position: 'absolute', top: '2px', left: '2px' }}
+              />
+            </button>
+            <span className="text-sm font-medium" style={{ color: cafeIsActive ? '#10b981' : '#64748b' }}>
+              {cafeIsActive ? 'Açık' : 'Kapalı'}
+            </span>
+          </div>
+        </div>
         <div className="flex gap-2 flex-wrap">
           <Button
             variant="outline"
@@ -1089,7 +1139,7 @@ function AdminMenuContent() {
                       <TableRow key={product.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
                         <TableCell className="font-medium" style={{ color: '#1e293b' }}>{product.name}</TableCell>
                         <TableCell>{product.price} ₺</TableCell>
-                        <TableCell>{product.category_id}</TableCell>
+                        <TableCell>{categories.find(c => c.id === product.category_id)?.name || '-'}</TableCell>
                         <TableCell>
                           <Badge style={{ 
                             backgroundColor: product.is_available ? '#10b981' : '#6b7280', 

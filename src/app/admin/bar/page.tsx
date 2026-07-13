@@ -166,8 +166,8 @@ function BarContent() {
           onClick={() => setActiveTab('active')}
           className={`px-6 py-3 rounded-lg font-medium transition-all ${
             activeTab === 'active'
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted hover:bg-muted/80'
+              ? 'bg-orange-500 text-white'
+              : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
           }`}
         >
           Aktif Siparişler
@@ -176,8 +176,8 @@ function BarContent() {
           onClick={() => setActiveTab('history')}
           className={`px-6 py-3 rounded-lg font-medium transition-all ${
             activeTab === 'history'
-              ? 'bg-primary text-primary-foreground'
-              : 'bg-muted hover:bg-muted/80'
+              ? 'bg-orange-500 text-white'
+              : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
           }`}
         >
           Geçmiş Siparişler

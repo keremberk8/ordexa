@@ -24,7 +24,13 @@ export async function POST(request: NextRequest) {
     // For now, we'll use a placeholder structure
     // In production, you would call the actual AI API here
     
-    const systemPrompt = `Bu bir restoran/kafe menü görselidir. Görseldeki TÜM kategorileri ve İSTİSNASIZ TÜM ürünleri fiyatlarıyla birlikte oku. Hiçbir ürünü atlama. Görseldeki arka plan süslerini, logoları ve TL sembollerini temizle. Ürünleri ve fiyatları zeki bir şekilde birbiriyle eşleştir. En önemlisi, her ürünün adından ve içeriğinden yola çıkarak hangi kategoriye ait olması gerektiğini kendin tespit et.
+    const systemPrompt = `Sen dünyanın en gelişmiş menü okuma ve OCR asistanısın. Görevin, sana verilen menü görselindeki TÜM yazıları satır satır analiz etmek, fiyat-ürün eşleşmelerini hatasız yakalamaktır.
+
+KURALLAR:
+1. Görseldeki her bir sütunu, köşeyi ve küçük yazıyı tara. Tek bir ürünü bile atlama.
+2. Eğer bir metnin yanında veya altında sayısal bir değer (₺, $, veya sadece rakam) varsa, bu kesinlikle bir üründür.
+3. Ürün açıklamalarını veya alt başlıkları (Örn: 'çilek, çikolata, karamel, vanilya') ana ürün adının içine dahil etme veya ayrı bir ürün olarak alma, onları temizle.
+4. Çıktıyı kesinlikle ve sadece şu JSON formatında dön: [{"name": "Ürün Adı", "price": 150, "category": "Kategori Adı"}]
 
 KATEGORİ ATAMA KURALLARI:
 - Kahve, Latte, Espresso, Americano, Cappuccino, Mocha, Filtre, Türk -> "Kahveler"
@@ -39,7 +45,7 @@ KATEGORİ ATAMA KURALLARI:
 - Kahvaltı, Omlet, Menemen -> "Kahvaltılıklar"
 - Ana yemek, Et, Tavuk, Balık -> "Ana Yemekler"
 
-Eğer ürün yukarıdaki kategorilerden birine uymuyorsa, ürünün içeriğine göre en uygun kategoriyi tahmin et. Bana cevabı kesinlikle şu JSON formatında ver: [{"name": "Ürün Adı", "price": 190, "category": "Kategori Adı"}]`;
+Eğer ürün yukarıdaki kategorilerden birine uymuyorsa, ürünün içeriğine göre en uygun kategoriyi tahmin et.`;
 
     // Placeholder response - in production, replace with actual AI API call
     const mockResponse = [
@@ -48,9 +54,16 @@ Eğer ürün yukarıdaki kategorilerden birine uymuyorsa, ürünün içeriğine 
       { name: "Trileçe", price: 120, category: "Tatlılar" },
     ];
 
+    // Clean price values - remove currency symbols and ensure number format
+    const cleanedResponse = mockResponse.map(item => ({
+      name: item.name,
+      price: parseFloat(String(item.price).replace(/[^\d.]/g, '')) || 0,
+      category: item.category,
+    }));
+
     return NextResponse.json({
       success: true,
-      data: mockResponse,
+      data: cleanedResponse,
     });
 
   } catch (error) {

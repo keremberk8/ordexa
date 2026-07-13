@@ -25,6 +25,7 @@ interface ParsedProduct {
   fiyat: number;
   stock: number;
   departman: 'kitchen' | 'bar';
+  icon: string;
 }
 
 export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
@@ -50,6 +51,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     stock: 0,
     kategori: '',
     departman: 'kitchen' as 'kitchen' | 'bar',
+    icon: '🍽️',
   });
 
   const handleExcelUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -76,6 +78,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
           const department = row[3]?.toString()?.toLowerCase() === 'bar' ? 'bar' : 'kitchen';
 
           if (productName && price > 0) {
+            const icon = predictIcon(productName);
             products.push({
               id: `temp-${index}`,
               kategori: category,
@@ -83,6 +86,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
               fiyat: price,
               stock: 0,
               departman: department,
+              icon,
             });
           }
         }
@@ -119,6 +123,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       if (result.success) {
         const products: ParsedProduct[] = result.data.map((item: any, index: number) => {
           const category = item.category || predictCategory(item.name);
+          const icon = predictIcon(item.name);
           return {
             id: `temp-${index}`,
             kategori: category,
@@ -126,6 +131,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             fiyat: item.price,
             stock: 0,
             departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
+            icon,
           };
         });
 
@@ -183,6 +189,81 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     return 'Diğer';
   };
 
+  const predictIcon = (productName: string): string => {
+    const lowerName = productName.toLowerCase();
+    
+    // Food icons
+    if (lowerName.includes('burger') || lowerName.includes('hamburger') || lowerName.includes('sandviç') || lowerName.includes('tost')) {
+      return '🍔';
+    }
+    if (lowerName.includes('pizza')) {
+      return '🍕';
+    }
+    if (lowerName.includes('salata')) {
+      return '🥗';
+    }
+    if (lowerName.includes('çorba')) {
+      return '🍲';
+    }
+    if (lowerName.includes('tavuk')) {
+      return '🍗';
+    }
+    if (lowerName.includes('et') || lowerName.includes('biftek') || lowerName.includes('steak')) {
+      return '🥩';
+    }
+    if (lowerName.includes('makarna')) {
+      return '🍝';
+    }
+    if (lowerName.includes('pilav')) {
+      return '🍚';
+    }
+    
+    // Drink icons
+    if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso') || lowerName.includes('cappuccino')) {
+      return '☕';
+    }
+    if (lowerName.includes('çay')) {
+      return '🍵';
+    }
+    if (lowerName.includes('su')) {
+      return '💧';
+    }
+    if (lowerName.includes('kola') || lowerName.includes('gazoz') || lowerName.includes('fanta') || lowerName.includes('sprite')) {
+      return '🥤';
+    }
+    if (lowerName.includes('bira')) {
+      return '🍺';
+    }
+    if (lowerName.includes('şarap')) {
+      return '🍷';
+    }
+    if (lowerName.includes('kokteyl')) {
+      return '🍸';
+    }
+    
+    // Dessert icons
+    if (lowerName.includes('tatlı') || lowerName.includes('pasta') || lowerName.includes('cheesecake') || lowerName.includes('tiramisu') || lowerName.includes('trileçe')) {
+      return '🍰';
+    }
+    if (lowerName.includes('dondurma')) {
+      return '🍦';
+    }
+    if (lowerName.includes('waffle') || lowerName.includes('pancake')) {
+      return '🧇';
+    }
+    if (lowerName.includes('kurabiye') || lowerName.includes('cookie')) {
+      return '🍪';
+    }
+    
+    // Breakfast
+    if (lowerName.includes('yumurta') || lowerName.includes('omlet') || lowerName.includes('menemen') || lowerName.includes('kahvaltı')) {
+      return '🍳';
+    }
+    
+    // Default
+    return '🍽️';
+  };
+
   const handleTextParse = () => {
     setIsProcessing(true);
 
@@ -199,6 +280,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
 
         if (productName && price > 0) {
           const category = predictCategory(productName);
+          const icon = predictIcon(productName);
           
           products.push({
             id: `temp-${index}`,
@@ -207,6 +289,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             fiyat: price,
             stock: 0,
             departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
+            icon,
           });
         }
       });
@@ -228,6 +311,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     }
 
     const category = manualProduct.kategori || predictCategory(manualProduct.urun);
+    const icon = predictIcon(manualProduct.urun);
     const newProduct: ParsedProduct = {
       id: `temp-${Date.now()}`,
       kategori: category,
@@ -235,6 +319,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       fiyat: manualProduct.fiyat,
       stock: manualProduct.stock,
       departman: manualProduct.departman,
+      icon,
     };
 
     setParsedProducts([...parsedProducts, newProduct]);
@@ -244,6 +329,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       stock: 0,
       kategori: '',
       departman: 'kitchen',
+      icon: '🍽️',
     });
     setShowConfirmation(true);
   };
@@ -305,7 +391,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   return (
     <Dialog open={isOpen} onOpenChange={setIsOpen}>
       <DialogTrigger asChild>
-        <Button className="gap-2 bg-primary hover:bg-primary/90 text-white text-lg px-6 py-3 shadow-lg">
+        <Button className="gap-2 bg-orange-500 hover:bg-orange-600 text-white text-lg px-6 py-3 shadow-lg">
           🪄 Akıllı Menü Sihirbazı
         </Button>
       </DialogTrigger>
@@ -425,7 +511,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                   <Button
                     onClick={handleTextParse}
                     disabled={isProcessing || !textContent.trim()}
-                    className="w-full bg-primary hover:bg-primary/90 text-white"
+                    className="w-full bg-orange-500 hover:bg-orange-600 text-white"
                   >
                     {isProcessing ? 'Analiz ediliyor...' : 'Analiz Et'}
                   </Button>
@@ -487,10 +573,40 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                       <option value="bar">Bar</option>
                     </select>
                   </div>
+                  <div>
+                    <Label>İkon</Label>
+                    <select
+                      value={manualProduct.icon}
+                      onChange={(e) => setManualProduct({ ...manualProduct, icon: e.target.value })}
+                      className="w-full h-10 px-3 py-2 border border-stone-300 rounded-md bg-white"
+                    >
+                      <option value="🍔">🍔 Burger</option>
+                      <option value="🍕">🍕 Pizza</option>
+                      <option value="🥗">🥗 Salata</option>
+                      <option value="🍲">🍲 Çorba</option>
+                      <option value="🍗">🍗 Tavuk</option>
+                      <option value="🥩">🥩 Et</option>
+                      <option value="🍝">🍝 Makarna</option>
+                      <option value="🍚">🍚 Pilav</option>
+                      <option value="☕">☕ Kahve</option>
+                      <option value="🍵">🍵 Çay</option>
+                      <option value="💧">💧 Su</option>
+                      <option value="🥤">🥤 İçecek</option>
+                      <option value="🍺">🍺 Bira</option>
+                      <option value="🍷">🍷 Şarap</option>
+                      <option value="🍸">🍸 Kokteyl</option>
+                      <option value="🍰">🍰 Tatlı</option>
+                      <option value="🍦">🍦 Dondurma</option>
+                      <option value="🧇">🧇 Waffle</option>
+                      <option value="🍪">🍪 Kurabiye</option>
+                      <option value="🍳">🍳 Kahvaltı</option>
+                      <option value="🍽️">🍽️ Diğer</option>
+                    </select>
+                  </div>
                   <Button
                     onClick={handleManualAdd}
                     disabled={isProcessing || !manualProduct.urun || manualProduct.fiyat <= 0}
-                    className="w-full bg-primary hover:bg-primary/90 text-white"
+                    className="w-full bg-orange-500 hover:bg-orange-600 text-white"
                   >
                     {isProcessing ? 'Ekleniyor...' : 'Ürünü Ekle'}
                   </Button>
@@ -526,6 +642,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                       <TableHead>Fiyat (₺)</TableHead>
                       <TableHead>Stok</TableHead>
                       <TableHead>Departman</TableHead>
+                      <TableHead>İkon</TableHead>
                       <TableHead className="w-20">İşlem</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -569,6 +686,35 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                           </Badge>
                         </TableCell>
                         <TableCell>
+                          <select
+                            value={product.icon}
+                            onChange={(e) => handleProductUpdate(product.id, 'icon', e.target.value)}
+                            className="h-8 w-16 text-lg"
+                          >
+                            <option value="🍔">🍔</option>
+                            <option value="🍕">🍕</option>
+                            <option value="🥗">🥗</option>
+                            <option value="🍲">🍲</option>
+                            <option value="🍗">🍗</option>
+                            <option value="🥩">🥩</option>
+                            <option value="🍝">🍝</option>
+                            <option value="🍚">🍚</option>
+                            <option value="☕">☕</option>
+                            <option value="🍵">🍵</option>
+                            <option value="💧">💧</option>
+                            <option value="🥤">🥤</option>
+                            <option value="🍺">🍺</option>
+                            <option value="🍷">🍷</option>
+                            <option value="🍸">🍸</option>
+                            <option value="🍰">🍰</option>
+                            <option value="🍦">🍦</option>
+                            <option value="🧇">🧇</option>
+                            <option value="🍪">🍪</option>
+                            <option value="🍳">🍳</option>
+                            <option value="🍽️">🍽️</option>
+                          </select>
+                        </TableCell>
+                        <TableCell>
                           <Button
                             variant="ghost"
                             size="sm"
@@ -588,7 +734,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             <Button
               onClick={handleFinalImport}
               disabled={isProcessing || parsedProducts.length === 0}
-              className="w-full bg-primary hover:bg-primary/90 text-white"
+              className="w-full bg-orange-500 hover:bg-orange-600 text-white"
               size="lg"
             >
               {isProcessing ? 'Kaydediliyor...' : '🚀 Menüyü Sisteme Kaydet'}
