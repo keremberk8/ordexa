@@ -291,6 +291,7 @@ function AdminTablesContent() {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     if (!cafeSlug) {
       console.error('Cafe slug is null, cannot generate QR URL');
+      alert('Kafe slug bulunamadı. Lütfen sayfayı yenileyin.');
       return `${baseUrl}/`;
     }
     return `${baseUrl}/${cafeSlug}/${tableNumber}`;

@@ -23,7 +23,7 @@ interface ParsedProduct {
   kategori: string;
   urun: string;
   fiyat: number;
-  stock: number;
+  stock: number | null;
   departman: 'kitchen' | 'bar';
   icon: string;
 }
@@ -48,7 +48,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   const [manualProduct, setManualProduct] = useState({
     urun: '',
     fiyat: 0,
-    stock: 0,
+    stock: null as number | null,
     kategori: '',
     departman: 'kitchen' as 'kitchen' | 'bar',
     icon: '🍽️',
@@ -63,10 +63,10 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
 
     try {
       const data = await file.arrayBuffer();
-      const workbook = XLSX.read(data, { type: 'array' });
+      const workbook = XLSX.read(data, { type: 'array', codepage: 65001 });
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
+      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as any[][];
 
       const products: ParsedProduct[] = [];
       jsonData.slice(1).forEach((row, index) => {
@@ -75,6 +75,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
           const price = parseFloat(row[1]?.toString()) || 0;
           const category = row[2]?.toString() || predictCategory(productName);
           const department = row[3]?.toString()?.toLowerCase() === 'bar' ? 'bar' : 'kitchen';
+          const stock = row[4] ? parseInt(row[4]?.toString()) : null;
 
           if (productName && price > 0) {
             const icon = predictIcon(productName);
@@ -83,7 +84,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
               kategori: category,
               urun: productName,
               fiyat: price,
-              stock: 0,
+              stock: stock,
               departman: department,
               icon,
             });
@@ -128,7 +129,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             kategori: category,
             urun: item.name,
             fiyat: item.price,
-            stock: 0,
+            stock: null,
             departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
             icon,
           };
@@ -267,7 +268,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
             kategori: category,
             urun: productName,
             fiyat: price,
-            stock: 0,
+            stock: null,
             departman: category === 'Kahveler' || category === 'Çaylar' || category === 'İçecekler' ? 'bar' : 'kitchen',
             icon,
           });
@@ -306,7 +307,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     setManualProduct({
       urun: '',
       fiyat: 0,
-      stock: 0,
+      stock: null,
       kategori: '',
       departman: 'kitchen',
       icon: '🍽️',
@@ -314,7 +315,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     setShowConfirmation(true);
   };
 
-  const handleProductUpdate = (id: string, field: keyof ParsedProduct, value: string | number) => {
+  const handleProductUpdate = (id: string, field: keyof ParsedProduct, value: string | number | null) => {
     setParsedProducts(prev =>
       prev.map(product =>
         product.id === id ? { ...product, [field]: value } : product
@@ -527,9 +528,9 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                     <Label>Stok</Label>
                     <Input
                       type="number"
-                      value={manualProduct.stock}
-                      onChange={(e) => setManualProduct({ ...manualProduct, stock: parseInt(e.target.value) || 0 })}
-                      placeholder="0 = Sınırsız"
+                      value={manualProduct.stock ?? ''}
+                      onChange={(e) => setManualProduct({ ...manualProduct, stock: e.target.value ? parseInt(e.target.value) : null })}
+                      placeholder="Boş = Sınırsız"
                     />
                   </div>
                   <div>
@@ -672,10 +673,10 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                         <TableCell>
                           <Input
                             type="number"
-                            value={product.stock}
-                            onChange={(e) => handleProductUpdate(product.id, 'stock', parseInt(e.target.value) || 0)}
+                            value={product.stock ?? ''}
+                            onChange={(e) => handleProductUpdate(product.id, 'stock', e.target.value ? parseInt(e.target.value) : null)}
                             className="h-8 w-20"
-                            placeholder="0"
+                            placeholder="Boş = Sınırsız"
                           />
                         </TableCell>
                         <TableCell>

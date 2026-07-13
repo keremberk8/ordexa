@@ -88,7 +88,7 @@ function AdminMenuContent() {
     is_available: true,
     is_featured: false,
     sort_order: 0,
-    stock: 0,
+    stock: null as number | null,
   });
 
   const [bulkText, setBulkText] = useState('');
@@ -341,7 +341,7 @@ function AdminMenuContent() {
     
     setProductDialogOpen(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
+    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0, stock: null });
   };
 
   const editCategory = (category: CategoryAdminSelect) => {
@@ -368,7 +368,7 @@ function AdminMenuContent() {
       is_available: product.is_available,
       is_featured: product.is_featured,
       sort_order: product.sort_order,
-      stock: (product.stock as number) || 0,
+      stock: product.stock,
     });
     setProductDialogOpen(true);
   };
@@ -1108,21 +1108,25 @@ function AdminMenuContent() {
                           <span className="text-2xl font-bold" style={{ color: '#1e293b' }}>{product.price} ₺</span>
                           <div className="flex items-center gap-2">
                             <span className="text-sm" style={{ color: '#64748b' }}>Stok:</span>
-                            <div className="flex items-center gap-1">
-                              <button 
-                                onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) - 1)}
-                                className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
-                              >
-                                -
-                              </button>
-                              <span className="w-12 text-center font-semibold">{(product.stock as number) || 0}</span>
-                              <button 
-                                onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) + 1)}
-                                className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
-                              >
-                                +
-                              </button>
-                            </div>
+                            {product.stock === null ? (
+                              <span className="text-sm font-medium" style={{ color: '#64748b' }}>Sınırsız</span>
+                            ) : (
+                              <div className="flex items-center gap-1">
+                                <button 
+                                  onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) - 1)}
+                                  className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
+                                >
+                                  -
+                                </button>
+                                <span className="w-12 text-center font-semibold">{(product.stock as number) || 0}</span>
+                                <button 
+                                  onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) + 1)}
+                                  className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
+                                >
+                                  +
+                                </button>
+                              </div>
+                            )}
                           </div>
                         </div>
                         <div className="flex gap-2">

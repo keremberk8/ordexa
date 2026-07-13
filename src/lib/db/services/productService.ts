@@ -34,7 +34,7 @@ export interface CreateProductInput {
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
-  stock?: number;
+  stock?: number | null;
   icon?: string;
 }
 
@@ -48,7 +48,7 @@ export interface UpdateProductInput {
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
-  stock?: number;
+  stock?: number | null;
 }
 
 /**
@@ -239,7 +239,7 @@ export async function createProduct(input: CreateProductInput): Promise<ServiceR
         is_available: input.is_available ?? true,
         is_featured: input.is_featured ?? false,
         sort_order: input.sort_order ?? 0,
-        stock: input.stock ?? 0,
+        stock: input.stock !== undefined ? input.stock : null,
         icon: input.icon || '🍽️',
       } as Database['public']['Tables']['products']['Insert'])
       .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')

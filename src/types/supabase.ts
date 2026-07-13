@@ -220,7 +220,7 @@ export type Database = {
           sort_order: number
           updated_at: string
           icon: string | null
-          stock: number
+          stock: number | null
         }
         Insert: {
           cafe_id: string
