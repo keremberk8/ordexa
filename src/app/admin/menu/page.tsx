@@ -809,85 +809,38 @@ function AdminMenuContent() {
 
   return (
     <div className="container mx-auto px-4 py-8" style={{ minHeight: '100vh', backgroundColor: '#f8fafc', overflowX: 'hidden' }}>
-      <div className="flex items-center justify-between mb-8" style={{ backgroundColor: '#ffffff', padding: '24px', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => window.history.back()}
-            className="h-10 w-10 bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200"
-          >
-            ←
-          </Button>
-          <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
-            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
-          >
-            📋 Siparişler
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
-            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
-          >
-            🪑 Masalar
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
-          >
-            🍳 Mutfak
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
-          >
-            🍺 Bar
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="gap-2 bg-white text-stone-700 hover:bg-stone-50 border-stone-300"
-          >
-            📊 Analitik
-          </Button>
-        </div>
-        <div className="flex gap-2">
-          <Button
-            variant={activeTab === 'categories' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('categories')}
-            className={activeTab === 'categories' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
-          >
-            Kategoriler
-          </Button>
-          <Button
-            variant={activeTab === 'products' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('products')}
-            className={activeTab === 'products' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
-          >
-            Ürünler
-          </Button>
-          <Button
-            variant={activeTab === 'campaigns' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('campaigns')}
-            className={activeTab === 'campaigns' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
-          >
-            Kampanyalar
-          </Button>
-          <Button
-            variant={activeTab === 'coupons' ? 'default' : 'outline'}
-            onClick={() => setActiveTab('coupons')}
-            className={activeTab === 'coupons' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
-          >
-            Kuponlar
-          </Button>
-        </div>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
+      </div>
+      <div className="flex gap-2">
+        <Button
+          variant={activeTab === 'categories' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('categories')}
+          className={activeTab === 'categories' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
+        >
+          Kategoriler
+        </Button>
+        <Button
+          variant={activeTab === 'products' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('products')}
+          className={activeTab === 'products' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
+        >
+          Ürünler
+        </Button>
+        <Button
+          variant={activeTab === 'campaigns' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('campaigns')}
+          className={activeTab === 'campaigns' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
+        >
+          Kampanyalar
+        </Button>
+        <Button
+          variant={activeTab === 'coupons' ? 'default' : 'outline'}
+          onClick={() => setActiveTab('coupons')}
+          className={activeTab === 'coupons' ? 'bg-orange-500 text-white' : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'}
+        >
+          Kuponlar
+        </Button>
       </div>
 
       {activeTab === 'categories' ? (

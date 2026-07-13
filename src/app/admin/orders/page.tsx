@@ -482,59 +482,9 @@ function AdminOrdersContent() {
 
   return (
     <div className="space-y-6" style={{ overflowX: 'hidden' }}>
-      {/* Navigation */}
-      <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => window.history.back()}
-            className="h-10 w-10"
-          >
-            ←
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold">📋 Sipariş Yönetimi</h1>
-            <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
-          </div>
-        </div>
-        <div className="flex gap-2 flex-wrap">
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🪑 Masa Yönetimi
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/menu?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍽️ Menü Yönetimi
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍳 Mutfak
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍺 Bar
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            📊 Analitik
-          </Button>
-        </div>
+      <div>
+        <h1 className="text-3xl font-bold">📋 Sipariş Yönetimi</h1>
+        <p className="text-muted-foreground">Gelen siparişleri yönetin ve işleyin</p>
       </div>
 
       {/* Tab Navigation */}

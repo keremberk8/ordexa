@@ -169,38 +169,39 @@ function BarContent() {
 
   return (
     <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
-      {/* Tab Navigation */}
-      <div className="flex gap-2 mb-6">
-        <button
-          onClick={() => setActiveTab('active')}
-          className={`px-6 py-3 rounded-lg font-medium transition-all ${
-            activeTab === 'active'
-              ? 'bg-orange-500 text-white'
-              : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
-          }`}
-        >
-          Aktif Siparişler
-        </button>
-        <button
-          onClick={() => setActiveTab('history')}
-          className={`px-6 py-3 rounded-lg font-medium transition-all ${
-            activeTab === 'history'
-              ? 'bg-orange-500 text-white'
-              : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
-          }`}
-        >
-          Geçmiş Siparişler
-        </button>
-      </div>
-
-      {/* Active Orders Section */}
-      {activeTab === 'active' && (
-      <>
       <div className="flex items-center justify-between mb-8">
         <div>
           <h1 className="text-3xl font-bold">🍺 Bar Sipariş Ekranı</h1>
           <p className="text-muted-foreground">İçecekler için gelen siparişler</p>
         </div>
+        <div className="flex gap-2">
+          <button
+            onClick={() => setActiveTab('active')}
+            className={`px-4 py-2 rounded-lg font-medium transition-all ${
+              activeTab === 'active'
+                ? 'bg-orange-500 text-white'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
+            }`}
+          >
+            Aktif Siparişler
+          </button>
+          <button
+            onClick={() => setActiveTab('history')}
+            className={`px-4 py-2 rounded-lg font-medium transition-all ${
+              activeTab === 'history'
+                ? 'bg-orange-500 text-white'
+                : 'bg-stone-100 text-stone-600 hover:bg-stone-200 border border-stone-200'
+            }`}
+          >
+            Geçmiş Siparişler
+          </button>
+        </div>
+      </div>
+
+      {/* Active Orders Section */}
+      {activeTab === 'active' && (
+      <>
+      <div className="flex items-center justify-between mb-4">
         <Badge variant="outline" className="text-lg px-4 py-2">
           {orders.length} Aktif Sipariş
         </Badge>

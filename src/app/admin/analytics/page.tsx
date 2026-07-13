@@ -168,18 +168,9 @@ function AnalyticsContent() {
   return (
     <>
       <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
-        <div className="mb-8 flex items-center justify-between">
-          <div>
-            <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
-            <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
-          </div>
-          <Button
-            variant="outline"
-            onClick={() => window.history.back()}
-            className="gap-2"
-          >
-            ← Geri Dön
-          </Button>
+        <div className="mb-8">
+          <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
+          <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
         </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">

@@ -74,17 +74,31 @@ function AdminTablesContent() {
 
       setLoading(true);
       
-      // Fetch cafe slug for QR codes - retry if fails
-      try {
-        const cafeResult = await getCafeById(cafeId);
-        if (cafeResult.ok && cafeResult.data.slug) {
-          setCafeSlug(cafeResult.data.slug);
-        } else if (!cafeResult.ok) {
-          console.error('Failed to fetch cafe slug:', cafeResult.error);
+      // Fetch cafe slug for QR codes - aggressive retry
+      async function fetchCafeSlug() {
+        try {
+          if (!cafeId) return false;
+          const cafeResult = await getCafeById(cafeId);
+          if (cafeResult.ok && cafeResult.data.slug) {
+            setCafeSlug(cafeResult.data.slug);
+            localStorage.setItem(`cafe_slug_${cafeId}`, cafeResult.data.slug);
+            return true;
+          }
+          return false;
+        } catch (error) {
+          console.error('Error fetching cafe slug:', error);
+          return false;
         }
-      } catch (error) {
-        console.error('Error fetching cafe slug:', error);
       }
+
+      // Try localStorage first
+      const cachedSlug = cafeId ? localStorage.getItem(`cafe_slug_${cafeId}`) : null;
+      if (cachedSlug) {
+        setCafeSlug(cachedSlug);
+      }
+
+      // Always fetch fresh data
+      await fetchCafeSlug();
       
       const [tablesResult, allTablesResult] = await Promise.all([
         getTablesWithOccupancyByCafe(cafeId),
@@ -298,7 +312,6 @@ function AdminTablesContent() {
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     if (!cafeSlug) {
       console.error('Cafe slug is null, cannot generate QR URL');
-      alert('Kafe slug bulunamadı. Lütfen sayfayı yenileyin.');
       return `${baseUrl}/`;
     }
     return `${baseUrl}/${cafeSlug}/${tableNumber}`;
@@ -458,19 +471,9 @@ function AdminTablesContent() {
   return (
     <div className="space-y-6" style={{ overflowX: 'hidden' }}>
       <div className="flex items-center justify-between">
-        <div className="flex items-center gap-4">
-          <Button
-            variant="ghost"
-            size="icon"
-            onClick={() => window.history.back()}
-            className="h-10 w-10"
-          >
-            ←
-          </Button>
-          <div>
-            <h1 className="text-3xl font-bold">Masa Yönetimi</h1>
-            <p className="text-muted-foreground">Toplam {tables.length} masa • {occupiedCount} dolu • {emptyCount} boş</p>
-          </div>
+        <div>
+          <h1 className="text-3xl font-bold">Masa Yönetimi</h1>
+          <p className="text-muted-foreground">Toplam {tables.length} masa • {occupiedCount} dolu • {emptyCount} boş</p>
         </div>
         <div className="flex items-center gap-4 flex-wrap">
           <div className="bg-primary/10 px-4 py-2 rounded-lg">
@@ -483,41 +486,6 @@ function AdminTablesContent() {
             className="gap-2"
           >
             🖨️ Tüm Masaların QR Kodlarını Yazdır
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            📋 Siparişler
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/menu?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍽️ Menü
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍳 Mutfak
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            🍺 Bar
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
-            className="gap-2"
-          >
-            📊 Analitik
           </Button>
           <Dialog open={dialogOpen} onOpenChange={setDialogOpen}>
             <DialogTrigger asChild>
