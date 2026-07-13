@@ -89,6 +89,7 @@ function AdminMenuContent() {
     is_featured: false,
     sort_order: 0,
     stock: null as number | null,
+    icon: '',
   });
 
   const [bulkText, setBulkText] = useState('');
@@ -343,7 +344,7 @@ function AdminMenuContent() {
     
     setProductDialogOpen(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0, stock: null });
+    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0, stock: null, icon: '' });
   };
 
   const editCategory = (category: CategoryAdminSelect) => {
@@ -371,6 +372,7 @@ function AdminMenuContent() {
       is_featured: product.is_featured,
       sort_order: product.sort_order,
       stock: product.stock,
+      icon: (product as any).icon || '',
     });
     setProductDialogOpen(true);
   };
@@ -1177,11 +1179,50 @@ function AdminMenuContent() {
                 </div>
                 <div>
                   <Label htmlFor="image_url">Görsel URL</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="image_url"
+                      value={productForm.image_url}
+                      onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
+                      placeholder="https://example.com/image.jpg"
+                      className="flex-1"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => setSelectedDefaultImage(null)}
+                      className="whitespace-nowrap"
+                    >
+                      Hazır Görseller
+                    </Button>
+                  </div>
+                  {selectedDefaultImage === null && (
+                    <div className="grid grid-cols-4 gap-2 mt-2">
+                      {DEFAULT_IMAGES.map((img) => (
+                        <button
+                          key={img.name}
+                          type="button"
+                          onClick={() => {
+                            setProductForm({ ...productForm, image_url: img.url, icon: img.emoji });
+                            setSelectedDefaultImage(img.url);
+                          }}
+                          className="aspect-video rounded-lg overflow-hidden border-2 border-transparent hover:border-primary transition-all"
+                        >
+                          <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
+                <div>
+                  <Label htmlFor="icon">Emoji İkon</Label>
                   <Input
-                    id="image_url"
-                    value={productForm.image_url}
-                    onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                    placeholder="https://example.com/image.jpg"
+                    id="icon"
+                    value={productForm.icon}
+                    onChange={(e) => setProductForm({ ...productForm, icon: e.target.value })}
+                    placeholder="🍔"
+                    maxLength={2}
+                    className="text-center text-2xl"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">

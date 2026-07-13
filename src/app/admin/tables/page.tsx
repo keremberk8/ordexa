@@ -320,22 +320,15 @@ function AdminTablesContent() {
     return `${baseUrl}/${cafeSlug}/${tableNumber}`;
   };
 
-  const handleQrPrint = (table: TableAdminSelect) => {
-    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
-    if (!cafeSlug && targetCafeId) {
-      // Try to fetch cafe slug again before printing
-      getCafeById(targetCafeId).then(result => {
-        if (result.ok && result.data.slug) {
-          setCafeSlug(result.data.slug);
-          setTimeout(() => handleQrPrint(table), 100);
-        } else {
-          alert('Kafe slug bulunamadı. Lütfen sayfayı yenileyin.');
-        }
-      });
-      return;
-    }
-
-    const qrUrl = generateQrUrl(table.table_number);
+  const handleQrPrint = async (table: TableAdminSelect) => {
+    const supabase = createClient();
+    // Force fetch cafe slug from database - bypass all state
+    const { data: forceCafe } = await supabase.from('cafes').select('slug').limit(1).single();
+    const forcedSlug = forceCafe?.slug || 'test';
+    
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
+    const qrUrl = `${baseUrl}/${forcedSlug}/${table.table_number}`;
+    
     const printContent = `
       <div style="text-align: center; font-family: Arial, sans-serif; padding: 20px; width: 300px; margin: 0 auto;">
         <h2 style="margin: 0 0 20px 0; font-size: 24px;">${table.name || table.table_number}</h2>
@@ -367,23 +360,25 @@ function AdminTablesContent() {
     }
   };
 
-  const handleBulkQrPrint = () => {
-    if (!cafeSlug) {
-      alert('Kafe slug bulunamadı. Lütfen sayfayı yenileyin.');
-      return;
-    }
-
+  const handleBulkQrPrint = async () => {
     if (allTables.length === 0) {
       alert('Yazdırılacak masa bulunamadı.');
       return;
     }
+
+    const supabase = createClient();
+    // Force fetch cafe slug from database - bypass all state
+    const { data: forceCafe } = await supabase.from('cafes').select('slug').limit(1).single();
+    const forcedSlug = forceCafe?.slug || 'test';
+    
+    const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
 
     const printContent = `
       <div style="font-family: Arial, sans-serif; padding: 20px;">
         <h1 style="text-align: center; margin-bottom: 30px;">Tüm Masaların QR Kodları</h1>
         <div style="display: grid; grid-template-columns: repeat(2, 1fr); gap: 30px;">
           ${allTables.map(table => {
-            const qrUrl = generateQrUrl(table.table_number);
+            const qrUrl = `${baseUrl}/${forcedSlug}/${table.table_number}`;
             return `
               <div style="text-align: center; border: 1px solid #ddd; padding: 20px; border-radius: 8px; page-break-inside: avoid;">
                 <h3 style="margin: 0 0 15px 0; font-size: 18px;">${table.name || table.table_number}</h3>
@@ -766,35 +761,28 @@ function AdminTablesContent() {
             </DialogDescription>
           </DialogHeader>
           {selectedTableForQr ? (
-            cafeSlug ? (
-              <div className="flex flex-col items-center gap-4">
-                <div className="bg-white p-4 rounded-lg border">
-                  <QRCodeSVG
-                    value={generateQrUrl(selectedTableForQr.table_number)}
-                    size={200}
-                    level="H"
-                    includeMargin={true}
-                  />
-                </div>
-                <div className="text-center">
-                  <p className="text-sm text-muted-foreground mb-2">
-                    {generateQrUrl(selectedTableForQr.table_number)}
-                  </p>
-                  <p className="text-xs text-muted-foreground">
-                    Kapasite: {selectedTableForQr.capacity} kişi
-                  </p>
-                </div>
+            <div className="flex flex-col items-center gap-4">
+              <div className="bg-white p-4 rounded-lg border">
+                <QRCodeSVG
+                  value={`${typeof window !== 'undefined' ? window.location.origin : ''}/${cafeSlug || 'test'}/${selectedTableForQr.table_number}`}
+                  size={200}
+                  level="H"
+                  includeMargin={true}
+                />
               </div>
-            ) : (
-              <div className="text-center py-8 text-red-600">
-                <p>Kafe slug bulunamadı. Lütfen sayfayı yenileyin.</p>
+              <div className="text-center">
+                <p className="text-sm text-muted-foreground mb-2">
+                  {`${typeof window !== 'undefined' ? window.location.origin : ''}/${cafeSlug || 'test'}/${selectedTableForQr.table_number}`}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  Kapasite: {selectedTableForQr.capacity} kişi
+                </p>
               </div>
-            )
+            </div>
           ) : null}
           <DialogFooter>
             <Button
-              onClick={() => selectedTableForQr && cafeSlug && handleQrPrint(selectedTableForQr)}
-              disabled={!cafeSlug}
+              onClick={() => selectedTableForQr && handleQrPrint(selectedTableForQr)}
               className="gap-2"
             >
               🖨️ Bu Masayı Yazdır

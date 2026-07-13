@@ -24,7 +24,7 @@ import { Sidebar } from '@/components/Sidebar';
 
 export const dynamic = 'force-dynamic';
 
-function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void }) {
+function ProductCard({ product, onAddToCart, enableOnlineOrders }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void, enableOnlineOrders: boolean }) {
   return (
     <Card className={`overflow-hidden hover:shadow-md transition-all rounded-card shadow-sm ${!product.is_available ? 'opacity-60' : ''}`}>
       <div className="aspect-video bg-muted relative overflow-hidden">
@@ -52,14 +52,16 @@ function ProductCard({ product, onAddToCart }: { product: ProductPublicSelect, o
       <CardContent>
         <div className="flex items-center justify-between">
           <span className="text-2xl font-heading font-medium text-foreground font-mono">{product.price.toFixed(2)} ₺</span>
-          <Button
-            onClick={() => onAddToCart(product)}
-            disabled={!product.is_available}
-            size="lg"
-            className="bg-primary hover:bg-primary/90 text-white rounded-button"
-          >
-            + Sepete Ekle
-          </Button>
+          {enableOnlineOrders && (
+            <Button
+              onClick={() => onAddToCart(product)}
+              disabled={!product.is_available}
+              size="lg"
+              className="bg-primary hover:bg-primary/90 text-white rounded-button"
+            >
+              + Sepete Ekle
+            </Button>
+          )}
         </div>
       </CardContent>
     </Card>
@@ -79,6 +81,7 @@ function CafeMenuContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [cafeIsActive, setCafeIsActive] = useState(true);
+  const [enableOnlineOrders, setEnableOnlineOrders] = useState(true);
   
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<'all' | 'featured' | 'today'>('all');
@@ -120,6 +123,10 @@ function CafeMenuContent() {
         setCafe(cafeResult.data);
         setCafeId(cafeResult.data.id);
         setCafeIsActive(cafeResult.data.is_active !== false);
+        
+        // Check if online orders are enabled from cafe settings
+        const cafeSettings = cafeResult.data.settings as any || {};
+        setEnableOnlineOrders(cafeSettings.enableOnlineOrders !== false);
 
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
@@ -383,6 +390,7 @@ function CafeMenuContent() {
         onCartClick={handleCartClick} 
         isAdmin={false} 
         tableNumber={table?.name || tableNumber}
+        enableOnlineOrders={enableOnlineOrders}
       />
       
       <div className="flex-1 lg:ml-[280px]">
@@ -600,6 +608,7 @@ function CafeMenuContent() {
                   key={product.id}
                   product={product}
                   onAddToCart={handleAddToCart}
+                  enableOnlineOrders={enableOnlineOrders}
                 />
               ))}
             </div>
@@ -607,12 +616,13 @@ function CafeMenuContent() {
         </div>
 
         {/* Checkout Modal */}
-        <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
-          <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-card">
-            <DialogHeader>
-              <DialogTitle className="text-2xl font-heading font-medium">Sepet Özeti</DialogTitle>
-              <DialogDescription className="text-muted">Siparişinizi gözden geçirin ve onaylayın</DialogDescription>
-            </DialogHeader>
+        {enableOnlineOrders && (
+          <Dialog open={showCheckout} onOpenChange={setShowCheckout}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto rounded-card">
+              <DialogHeader>
+                <DialogTitle className="text-2xl font-heading font-medium">Sepet Özeti</DialogTitle>
+                <DialogDescription className="text-muted">Siparişinizi gözden geçirin ve onaylayın</DialogDescription>
+              </DialogHeader>
 
             {cart.length === 0 ? (
               <div className="text-center py-12">
@@ -743,6 +753,7 @@ function CafeMenuContent() {
             )}
           </DialogContent>
         </Dialog>
+        )}
 
         {/* Floating Service Call Buttons */}
         {cafeId && tableId && (

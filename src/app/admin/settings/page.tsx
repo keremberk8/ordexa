@@ -11,6 +11,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
 export const dynamic = 'force-dynamic';
 
@@ -35,7 +36,10 @@ function SettingsContent() {
     enableWaiterCall: true,
     enableOnlineOrders: true,
     enableBillRequest: true,
-    minimumOrderAmount: 0,
+    enableBillRequestType: 'both', // 'cash', 'card', 'both'
+    enableRatings: true,
+    showProductImages: true,
+    theme: 'orange', // 'orange', 'dark', 'green', 'blue'
     welcomeMessage: '',
     cafeTitle: '',
     cafeSubtitle: '',
@@ -86,7 +90,10 @@ function SettingsContent() {
               enableWaiterCall: true,
               enableOnlineOrders: true,
               enableBillRequest: true,
-              minimumOrderAmount: 0,
+              enableBillRequestType: 'both',
+              enableRatings: true,
+              showProductImages: true,
+              theme: 'orange',
               welcomeMessage: '',
               cafeTitle: finalCafe.name || '',
               cafeSubtitle: finalCafe.description || '',
@@ -348,19 +355,9 @@ function SettingsContent() {
         <Card>
           <CardHeader>
             <CardTitle>Sipariş Ayarları</CardTitle>
-            <CardDescription>Sipariş limitleri ve mesajlar</CardDescription>
+            <CardDescription>Sipariş mesajları</CardDescription>
           </CardHeader>
           <CardContent className="space-y-4">
-            <div>
-              <Label htmlFor="minimumOrderAmount">Minimum Sipariş Tutarı (₺)</Label>
-              <Input
-                id="minimumOrderAmount"
-                type="number"
-                value={settings.minimumOrderAmount}
-                onChange={(e) => setSettings({ ...settings, minimumOrderAmount: parseFloat(e.target.value) || 0 })}
-                placeholder="0"
-              />
-            </div>
             <div>
               <Label htmlFor="welcomeMessage">Hoş Geldiniz Mesajı</Label>
               <Input
@@ -368,6 +365,85 @@ function SettingsContent() {
                 value={settings.welcomeMessage}
                 onChange={(e) => setSettings({ ...settings, welcomeMessage: e.target.value })}
                 placeholder="Örn: Piccolo Mondo'ya Hoş Geldiniz!"
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Hesap İsteme Ayarları */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Hesap İsteme Ayarları</CardTitle>
+            <CardDescription>Ödeme yöntemi seçenekleri</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="enableBillRequestType">Ödeme Yöntemi</Label>
+              <Select
+                value={settings.enableBillRequestType}
+                onValueChange={(value) => setSettings({ ...settings, enableBillRequestType: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="both">Hepsi (Nakit + Kredi Kartı)</SelectItem>
+                  <SelectItem value="cash">Sadece Nakit</SelectItem>
+                  <SelectItem value="card">Sadece Kredi Kartı</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Görünüm ve Tema Ayarları */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Görünüm ve Tema</CardTitle>
+            <CardDescription>Müşteri menüsü görünüm ayarları</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="theme">Tema / Renk Paleti</Label>
+              <Select
+                value={settings.theme}
+                onValueChange={(value) => setSettings({ ...settings, theme: value })}
+              >
+                <SelectTrigger>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="orange">Klasik Turuncu</SelectItem>
+                  <SelectItem value="dark">Gece Siyahı</SelectItem>
+                  <SelectItem value="green">Restoran Yeşili</SelectItem>
+                  <SelectItem value="blue">Modern Mavi</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="showProductImages">Ürün Görsellerini Göster</Label>
+                <p className="text-sm text-muted-foreground">
+                  Kapatılırsa menü sadece liste/yazı şeklinde görünür
+                </p>
+              </div>
+              <Switch
+                id="showProductImages"
+                checked={settings.showProductImages}
+                onCheckedChange={(checked) => setSettings({ ...settings, showProductImages: checked })}
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="enableRatings">Değerlendirme & Yorum Sistemi</Label>
+                <p className="text-sm text-muted-foreground">
+                  Müşteriler hizmeti oylayabilsin mi?
+                </p>
+              </div>
+              <Switch
+                id="enableRatings"
+                checked={settings.enableRatings}
+                onCheckedChange={(checked) => setSettings({ ...settings, enableRatings: checked })}
               />
             </div>
           </CardContent>

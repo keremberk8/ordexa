@@ -14,9 +14,10 @@ interface SidebarProps {
   tableNumber?: string
   isLoggedIn?: boolean
   cafeId?: string
+  enableOnlineOrders?: boolean
 }
 
-export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumber = "Masa 4", isLoggedIn = false, cafeId }: SidebarProps) {
+export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumber = "Masa 4", isLoggedIn = false, cafeId, enableOnlineOrders = true }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
@@ -96,7 +97,7 @@ export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumb
                   Çıkış
                 </Button>
               </>
-            ) : (
+            ) : enableOnlineOrders ? (
               <Button
                 onClick={() => {
                   onCartClick?.()
@@ -112,7 +113,7 @@ export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumb
                   </Badge>
                 )}
               </Button>
-            )}
+            ) : null}
           </nav>
 
           {/* Footer */}
