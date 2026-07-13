@@ -68,7 +68,6 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       const sheet = workbook.Sheets[sheetName];
       const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1 }) as any[][];
 
-      // Parse Excel data (assuming columns: Ürün Adı, Fiyat, Kategori, Departman)
       const products: ParsedProduct[] = [];
       jsonData.slice(1).forEach((row, index) => {
         if (row.length >= 2) {
@@ -151,35 +150,26 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   const predictCategory = (productName: string): string => {
     const lowerName = productName.toLowerCase();
     
-    // Coffee category
     if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso') || 
         lowerName.includes('americano') || lowerName.includes('cappuccino') || lowerName.includes('mocha') ||
         lowerName.includes('filtre') || lowerName.includes('türk')) {
       return 'Kahveler';
     }
-    
-    // Tea category
     if (lowerName.includes('çay') || lowerName.includes('adaçayı') || lowerName.includes('ihlamur') ||
         lowerName.includes('green tea') || lowerName.includes('matcha') || lowerName.includes('chai')) {
       return 'Çaylar';
     }
-    
-    // Dessert category
     if (lowerName.includes('trileçe') || lowerName.includes('cedric') || lowerName.includes('magnolia') ||
         lowerName.includes('waffle') || lowerName.includes('tatlı') || lowerName.includes('pasta') ||
         lowerName.includes('cheesecake') || lowerName.includes('tiramisu') || lowerName.includes('brownie') ||
         lowerName.includes('pancake') || lowerName.includes('crepe')) {
       return 'Tatlılar';
     }
-    
-    // Drinks category
     if (lowerName.includes('içecek') || lowerName.includes('su') || lowerName.includes('kola') ||
         lowerName.includes('fanta') || lowerName.includes('sprite') || lowerName.includes('gazoz') ||
         lowerName.includes('meyve suyu') || lowerName.includes('limonata') || lowerName.includes('ayran')) {
       return 'İçecekler';
     }
-    
-    // Food category
     if (lowerName.includes('yemek') || lowerName.includes('tost') || lowerName.includes('sandviç') ||
         lowerName.includes('burger') || lowerName.includes('pizza') || lowerName.includes('makarna') ||
         lowerName.includes('salata') || lowerName.includes('hamburger') || lowerName.includes('tavuk')) {
@@ -192,7 +182,6 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
   const predictIcon = (productName: string): string => {
     const lowerName = productName.toLowerCase();
     
-    // Food icons
     if (lowerName.includes('burger') || lowerName.includes('hamburger') || lowerName.includes('sandviç') || lowerName.includes('tost')) {
       return '🍔';
     }
@@ -217,8 +206,6 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     if (lowerName.includes('pilav')) {
       return '🍚';
     }
-    
-    // Drink icons
     if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso') || lowerName.includes('cappuccino')) {
       return '☕';
     }
@@ -240,8 +227,6 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     if (lowerName.includes('kokteyl')) {
       return '🍸';
     }
-    
-    // Dessert icons
     if (lowerName.includes('tatlı') || lowerName.includes('pasta') || lowerName.includes('cheesecake') || lowerName.includes('tiramisu') || lowerName.includes('trileçe')) {
       return '🍰';
     }
@@ -254,13 +239,10 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     if (lowerName.includes('kurabiye') || lowerName.includes('cookie')) {
       return '🍪';
     }
-    
-    // Breakfast
     if (lowerName.includes('yumurta') || lowerName.includes('omlet') || lowerName.includes('menemen') || lowerName.includes('kahvaltı')) {
       return '🍳';
     }
     
-    // Default
     return '🍽️';
   };
 
@@ -268,12 +250,10 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     setIsProcessing(true);
 
     try {
-      // Smart text parsing logic
       const lines = textContent.split('\n').filter(line => line.trim());
       const products: ParsedProduct[] = [];
 
       lines.forEach((line, index) => {
-        // Try to extract price from line
         const priceMatch = line.match(/(\d+\.?\d*)\s*(?:TL|₺)?$/);
         const price = priceMatch ? parseFloat(priceMatch[1]) : 0;
         const productName = line.replace(/\d+\.?\d*\s*(?:TL|₺)?$/, '').trim();
@@ -350,10 +330,8 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
     setIsProcessing(true);
 
     try {
-      // Create categories first
       const uniqueCategories = [...new Set(parsedProducts.map(p => p.kategori))];
       
-      // Call API to create categories and products
       const response = await fetch('/api/menu-import/bulk', {
         method: 'POST',
         headers: {
@@ -399,7 +377,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
         <DialogHeader>
           <DialogTitle className="text-2xl">🚀 Akıllı Menü Yükleme Sihirbazı</DialogTitle>
           <DialogDescription>
-            Menünüzü 3 farklı yöntemle saniyeler içinde sisteme aktarın
+            Menünüzü 4 farklı yöntemle saniyeler içinde sisteme aktarın
           </DialogDescription>
         </DialogHeader>
 
@@ -575,33 +553,53 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                   </div>
                   <div>
                     <Label>İkon</Label>
-                    <select
-                      value={manualProduct.icon}
-                      onChange={(e) => setManualProduct({ ...manualProduct, icon: e.target.value })}
-                      className="w-full h-10 px-3 py-2 border border-stone-300 rounded-md bg-white"
-                    >
-                      <option value="🍔">🍔 Burger</option>
-                      <option value="🍕">🍕 Pizza</option>
-                      <option value="🥗">🥗 Salata</option>
-                      <option value="🍲">🍲 Çorba</option>
-                      <option value="🍗">🍗 Tavuk</option>
-                      <option value="🥩">🥩 Et</option>
-                      <option value="🍝">🍝 Makarna</option>
-                      <option value="🍚">🍚 Pilav</option>
-                      <option value="☕">☕ Kahve</option>
-                      <option value="🍵">🍵 Çay</option>
-                      <option value="💧">💧 Su</option>
-                      <option value="🥤">🥤 İçecek</option>
-                      <option value="🍺">🍺 Bira</option>
-                      <option value="🍷">🍷 Şarap</option>
-                      <option value="🍸">🍸 Kokteyl</option>
-                      <option value="🍰">🍰 Tatlı</option>
-                      <option value="🍦">🍦 Dondurma</option>
-                      <option value="🧇">🧇 Waffle</option>
-                      <option value="🍪">🍪 Kurabiye</option>
-                      <option value="🍳">🍳 Kahvaltı</option>
-                      <option value="🍽️">🍽️ Diğer</option>
-                    </select>
+                    <div className="space-y-2">
+                      <select
+                        value={manualProduct.icon}
+                        onChange={(e) => setManualProduct({ ...manualProduct, icon: e.target.value })}
+                        className="w-full h-10 px-3 py-2 border border-stone-300 rounded-md bg-white"
+                      >
+                        <option value="🍔">🍔 Burger</option>
+                        <option value="🍕">🍕 Pizza</option>
+                        <option value="🥗">🥗 Salata</option>
+                        <option value="🍲">🍲 Çorba</option>
+                        <option value="🍗">🍗 Tavuk</option>
+                        <option value="🥩">🥩 Et</option>
+                        <option value="🍝">🍝 Makarna</option>
+                        <option value="🍚">🍚 Pilav</option>
+                        <option value="☕">☕ Kahve</option>
+                        <option value="🍵">🍵 Çay</option>
+                        <option value="💧">💧 Su</option>
+                        <option value="🥤">🥤 İçecek</option>
+                        <option value="🍺">🍺 Bira</option>
+                        <option value="🍷">🍷 Şarap</option>
+                        <option value="🍸">🍸 Kokteyl</option>
+                        <option value="🍰">🍰 Tatlı</option>
+                        <option value="🍦">🍦 Dondurma</option>
+                        <option value="🧇">🧇 Waffle</option>
+                        <option value="🍪">🍪 Kurabiye</option>
+                        <option value="🍳">🍳 Kahvaltı</option>
+                        <option value="🍽️">🍽️ Diğer</option>
+                      </select>
+                      <div className="flex items-center gap-2">
+                        <span className="text-xs text-stone-500">veya kendi görselini yükle:</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          onChange={(e) => {
+                            const file = e.target.files?.[0];
+                            if (file) {
+                              const reader = new FileReader();
+                              reader.onloadend = () => {
+                                setManualProduct({ ...manualProduct, icon: reader.result as string });
+                              };
+                              reader.readAsDataURL(file);
+                            }
+                          }}
+                          className="text-xs"
+                        />
+                      </div>
+                    </div>
                   </div>
                   <Button
                     onClick={handleManualAdd}
@@ -686,33 +684,50 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <select
-                            value={product.icon}
-                            onChange={(e) => handleProductUpdate(product.id, 'icon', e.target.value)}
-                            className="h-8 w-16 text-lg"
-                          >
-                            <option value="🍔">🍔</option>
-                            <option value="🍕">🍕</option>
-                            <option value="🥗">🥗</option>
-                            <option value="🍲">🍲</option>
-                            <option value="🍗">🍗</option>
-                            <option value="🥩">🥩</option>
-                            <option value="🍝">🍝</option>
-                            <option value="🍚">🍚</option>
-                            <option value="☕">☕</option>
-                            <option value="🍵">🍵</option>
-                            <option value="💧">💧</option>
-                            <option value="🥤">🥤</option>
-                            <option value="🍺">🍺</option>
-                            <option value="🍷">🍷</option>
-                            <option value="🍸">🍸</option>
-                            <option value="🍰">🍰</option>
-                            <option value="🍦">🍦</option>
-                            <option value="🧇">🧇</option>
-                            <option value="🍪">🍪</option>
-                            <option value="🍳">🍳</option>
-                            <option value="🍽️">🍽️</option>
-                          </select>
+                          <div className="space-y-1">
+                            <select
+                              value={product.icon}
+                              onChange={(e) => handleProductUpdate(product.id, 'icon', e.target.value)}
+                              className="h-8 w-16 text-lg"
+                            >
+                              <option value="🍔">🍔</option>
+                              <option value="🍕">🍕</option>
+                              <option value="🥗">🥗</option>
+                              <option value="🍲">🍲</option>
+                              <option value="🍗">🍗</option>
+                              <option value="🥩">🥩</option>
+                              <option value="🍝">🍝</option>
+                              <option value="🍚">🍚</option>
+                              <option value="☕">☕</option>
+                              <option value="🍵">🍵</option>
+                              <option value="💧">💧</option>
+                              <option value="🥤">🥤</option>
+                              <option value="🍺">🍺</option>
+                              <option value="🍷">🍷</option>
+                              <option value="🍸">🍸</option>
+                              <option value="🍰">🍰</option>
+                              <option value="🍦">🍦</option>
+                              <option value="🧇">🧇</option>
+                              <option value="🍪">🍪</option>
+                              <option value="🍳">🍳</option>
+                              <option value="🍽️">🍽️</option>
+                            </select>
+                            <input
+                              type="file"
+                              accept="image/*"
+                              onChange={(e) => {
+                                const file = e.target.files?.[0];
+                                if (file) {
+                                  const reader = new FileReader();
+                                  reader.onloadend = () => {
+                                    handleProductUpdate(product.id, 'icon', reader.result as string);
+                                  };
+                                  reader.readAsDataURL(file);
+                                }
+                              }}
+                              className="text-xs"
+                            />
+                          </div>
                         </TableCell>
                         <TableCell>
                           <Button

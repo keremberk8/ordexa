@@ -219,6 +219,8 @@ export type Database = {
           price: number
           sort_order: number
           updated_at: string
+          icon: string | null
+          stock: number
         }
         Insert: {
           cafe_id: string
@@ -235,6 +237,8 @@ export type Database = {
           price: number
           sort_order?: number
           updated_at?: string
+          icon?: string | null
+          stock?: number
         }
         Update: {
           cafe_id?: string
@@ -247,6 +251,8 @@ export type Database = {
           is_featured?: boolean
           name?: string
           options?: Json
+          icon?: string | null
+          stock?: number
           preparation_time?: number | null
           price?: number
           sort_order?: number

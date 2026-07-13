@@ -40,7 +40,6 @@ export async function POST(request: Request) {
       name: p.name || p.urun,
       price: Number(p.price || p.fiyat) || 0,
       stock: Number(p.stock) || 0,
-      department: p.department || p.departman || 'kitchen',
       icon: p.icon || '🍽️',
       category_id: categoryMap[p.category || p.category_name || p.kategori],
       cafe_id: cafeId

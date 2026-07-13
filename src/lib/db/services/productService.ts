@@ -20,7 +20,7 @@ export type ProductPublicSelect = Pick<
 // Product admin select type
 export type ProductAdminSelect = Pick<
   ProductRow,
-  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured' | 'sort_order' | 'created_at' | 'updated_at'
+  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured' | 'sort_order' | 'created_at' | 'updated_at' | 'icon' | 'stock'
 >;
 
 // Create product input type
@@ -31,7 +31,6 @@ export interface CreateProductInput {
   price: number;
   image_url?: string | null;
   category_id?: string | null;
-  department?: string;
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
@@ -46,7 +45,6 @@ export interface UpdateProductInput {
   price?: number;
   image_url?: string | null;
   category_id?: string | null;
-  department?: string;
   is_available?: boolean;
   is_featured?: boolean;
   sort_order?: number;
@@ -122,7 +120,7 @@ export async function getProductsByCafeForAdmin(cafeId: string): Promise<Service
 
     const { data, error } = await supabase
       .from('products')
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
       .eq('cafe_id', cafeId)
       .order('sort_order', { ascending: true });
 
@@ -238,14 +236,13 @@ export async function createProduct(input: CreateProductInput): Promise<ServiceR
         price: input.price,
         image_url: input.image_url,
         category_id: input.category_id,
-        department: input.department || 'kitchen',
         is_available: input.is_available ?? true,
         is_featured: input.is_featured ?? false,
         sort_order: input.sort_order ?? 0,
         stock: input.stock ?? 0,
         icon: input.icon || '🍽️',
       } as Database['public']['Tables']['products']['Insert'])
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
       .single();
 
     if (error) {
@@ -308,7 +305,7 @@ export async function updateProduct(cafeId: string, productId: string, input: Up
       .update(input as Database['public']['Tables']['products']['Update'])
       .eq('cafe_id', cafeId)
       .eq('id', productId)
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at')
+      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
       .single();
 
     if (error) {
@@ -321,6 +318,58 @@ export async function updateProduct(cafeId: string, productId: string, input: Up
     }
 
     return { ok: true, data: data as ProductAdminSelect };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+export async function deleteProduct(cafeId: string, productId: string): Promise<ServiceResult<void>> {
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  const productIdValidation = ProductIdSchema.safeParse(productId);
+  
+  if (!productIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid product ID format',
+      details: productIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('cafe_id', cafeId)
+      .eq('id', productId);
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to delete product',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'UNKNOWN_ERROR',

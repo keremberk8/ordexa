@@ -15,6 +15,7 @@ import {
   getProductsByCafeForAdmin, 
   createProduct, 
   updateProduct,
+  deleteProduct,
   ProductAdminSelect,
   CreateProductInput,
   UpdateProductInput 
@@ -64,7 +65,6 @@ function AdminMenuContent() {
   const [products, setProducts] = useState<ProductAdminSelect[]>([]);
   const [loading, setLoading] = useState(true);
   const [activeTab, setActiveTab] = useState<'categories' | 'products' | 'campaigns' | 'coupons'>('categories');
-  const [cafeIsActive, setCafeIsActive] = useState(true);
   const [productAddMethod, setProductAddMethod] = useState<'manual' | 'bulk' | 'ocr'>('manual');
   const [categoryDialogOpen, setCategoryDialogOpen] = useState(false);
   const [productDialogOpen, setProductDialogOpen] = useState(false);
@@ -85,7 +85,6 @@ function AdminMenuContent() {
     price: 0,
     image_url: '',
     category_id: '',
-    department: 'kitchen',
     is_available: true,
     is_featured: false,
     sort_order: 0,
@@ -246,6 +245,17 @@ function AdminMenuContent() {
     }
   };
 
+  const updateProductStock = async (productId: string, newStock: number) => {
+    if (!cafeId) return;
+    
+    const result = await updateProduct(cafeId, productId, { stock: Math.max(0, newStock) });
+    if (result.ok) {
+      setProducts(products.map(p => p.id === productId ? { ...p, stock: Math.max(0, newStock) } : p));
+    } else {
+      alert('Stok güncellenemedi: ' + result.error.message);
+    }
+  };
+
   const handleCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
@@ -331,7 +341,7 @@ function AdminMenuContent() {
     
     setProductDialogOpen(false);
     setEditingProduct(null);
-    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', department: 'kitchen', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
+    setProductForm({ name: '', description: '', price: 0, image_url: '', category_id: '', is_available: true, is_featured: false, sort_order: 0, stock: 0 });
   };
 
   const editCategory = (category: CategoryAdminSelect) => {
@@ -355,11 +365,10 @@ function AdminMenuContent() {
       price: product.price,
       image_url: product.image_url || '',
       category_id: product.category_id || '',
-      department: (product as any).department || 'kitchen',
       is_available: product.is_available,
       is_featured: product.is_featured,
       sort_order: product.sort_order,
-      stock: (product as any).stock || 0,
+      stock: (product.stock as number) || 0,
     });
     setProductDialogOpen(true);
   };
@@ -590,7 +599,6 @@ function AdminMenuContent() {
         price: item.price,
         image_url: selectedDefaultImage || null,
         category_id: categoryId,
-        department: 'kitchen',
         is_available: true,
         is_featured: false,
         sort_order: products.length + successCount,
@@ -812,55 +820,6 @@ function AdminMenuContent() {
             ←
           </Button>
           <h1 className="text-3xl font-bold" style={{ color: '#1e293b' }}>Menü Yönetimi</h1>
-        </div>
-        <div className="flex items-center gap-4">
-          <div className="flex items-center gap-2">
-            <span className="text-sm font-medium" style={{ color: '#64748b' }}>Kafe Durumu:</span>
-            <button
-              onClick={async () => {
-                const newStatus = !cafeIsActive;
-                setCafeIsActive(newStatus);
-                
-                try {
-                  const response = await fetch('/api/cafe/toggle-status', {
-                    method: 'POST',
-                    headers: {
-                      'Content-Type': 'application/json',
-                    },
-                    body: JSON.stringify({
-                      cafeId,
-                      isActive: newStatus,
-                    }),
-                  });
-
-                  const result = await response.json();
-
-                  if (!result.success) {
-                    alert('Kafe durumu güncellenemedi: ' + result.error);
-                    setCafeIsActive(!newStatus); // Revert on error
-                  }
-                } catch (error) {
-                  console.error('Toggle cafe status error:', error);
-                  alert('Sunucu hatası');
-                  setCafeIsActive(!newStatus); // Revert on error
-                }
-              }}
-              className={`w-12 h-6 rounded-full transition-colors ${
-                cafeIsActive ? 'bg-green-500' : 'bg-stone-300'
-              }`}
-              style={{ position: 'relative' }}
-            >
-              <span
-                className={`w-5 h-5 bg-white rounded-full shadow-md transition-transform ${
-                  cafeIsActive ? 'translate-x-6' : 'translate-x-1'
-                }`}
-                style={{ position: 'absolute', top: '2px', left: '2px' }}
-              />
-            </button>
-            <span className="text-sm font-medium" style={{ color: cafeIsActive ? '#10b981' : '#64748b' }}>
-              {cafeIsActive ? 'Açık' : 'Kapalı'}
-            </span>
-          </div>
         </div>
         <div className="flex gap-2 flex-wrap">
           <Button
@@ -1123,24 +1082,18 @@ function AdminMenuContent() {
                   <p style={{ color: '#94a3b8', marginBottom: '24px' }}>Akıllı Menü Sihirbazı ile ürün ekleyerek menünüzü oluşturun</p>
                 </div>
               ) : (
-                <Table>
-                  <TableHeader>
-                    <TableRow style={{ backgroundColor: '#f8fafc' }}>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İsim</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Fiyat</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Kategori</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Mevcut</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Öne Çıkan</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İşlem</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {products.map((product) => (
-                      <TableRow key={product.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
-                        <TableCell className="font-medium" style={{ color: '#1e293b' }}>{product.name}</TableCell>
-                        <TableCell>{product.price} ₺</TableCell>
-                        <TableCell>{categories.find(c => c.id === product.category_id)?.name || '-'}</TableCell>
-                        <TableCell>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+                  {products.map((product) => (
+                    <Card key={product.id} style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                      <CardContent style={{ padding: '20px' }}>
+                        <div className="flex items-start justify-between mb-3">
+                          <div className="flex items-center gap-3">
+                            <div className="text-3xl">{(product.icon as string) || '🍽️'}</div>
+                            <div>
+                              <h3 className="font-semibold text-lg" style={{ color: '#1e293b' }}>{product.name}</h3>
+                              <p className="text-sm" style={{ color: '#64748b' }}>{categories.find(c => c.id === product.category_id)?.name || '-'}</p>
+                            </div>
+                          </div>
                           <Badge style={{ 
                             backgroundColor: product.is_available ? '#10b981' : '#6b7280', 
                             color: '#ffffff',
@@ -1148,29 +1101,75 @@ function AdminMenuContent() {
                             borderRadius: '9999px',
                             fontSize: '12px'
                           }}>
-                            {product.is_available ? 'Evet' : 'Hayır'}
+                            {product.is_available ? 'Mevcut' : 'Tükendi'}
                           </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Badge style={{ 
-                            backgroundColor: product.is_featured ? '#f59e0b' : '#6b7280', 
-                            color: '#ffffff',
-                            padding: '4px 12px',
-                            borderRadius: '9999px',
-                            fontSize: '12px'
-                          }}>
-                            {product.is_featured ? 'Evet' : 'Hayır'}
-                          </Badge>
-                        </TableCell>
-                        <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => editProduct(product)} className="bg-white text-stone-700 hover:bg-stone-50 border-stone-300">
+                        </div>
+                        <div className="flex items-center justify-between mb-4">
+                          <span className="text-2xl font-bold" style={{ color: '#1e293b' }}>{product.price} ₺</span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-sm" style={{ color: '#64748b' }}>Stok:</span>
+                            <div className="flex items-center gap-1">
+                              <button 
+                                onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) - 1)}
+                                className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
+                              >
+                                -
+                              </button>
+                              <span className="w-12 text-center font-semibold">{(product.stock as number) || 0}</span>
+                              <button 
+                                onClick={() => updateProductStock(product.id, ((product.stock as number) || 0) + 1)}
+                                className="w-8 h-8 rounded-lg bg-stone-100 hover:bg-stone-200 flex items-center justify-center font-bold"
+                              >
+                                +
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                        <div className="flex gap-2">
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => {
+                              setEditingProduct(product);
+                              setProductForm({
+                                name: product.name,
+                                description: product.description || '',
+                                price: product.price,
+                                image_url: product.image_url || '',
+                                category_id: product.category_id || '',
+                                is_available: product.is_available,
+                                is_featured: product.is_featured,
+                                sort_order: product.sort_order,
+                                stock: (product.stock as number) || 0,
+                              });
+                              setProductDialogOpen(true);
+                            }}
+                            className="flex-1"
+                          >
                             Düzenle
                           </Button>
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
+                          <Button 
+                            variant="outline" 
+                            size="sm"
+                            onClick={() => {
+                              if (!cafeId) return;
+                              deleteProduct(cafeId, product.id).then(result => {
+                                if (result.ok) {
+                                  setProducts(products.filter(p => p.id !== product.id));
+                                } else {
+                                  alert('Ürün silinemedi: ' + result.error.message);
+                                }
+                              });
+                            }}
+                            className="text-red-600 hover:bg-red-50 border-red-200"
+                          >
+                            Sil
+                          </Button>
+                        </div>
+                      </CardContent>
+                    </Card>
+                  ))}
+                </div>
               )}
             </CardContent>
           </Card>

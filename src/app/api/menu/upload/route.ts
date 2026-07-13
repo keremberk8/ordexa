@@ -1,46 +1,62 @@
 import { NextResponse } from 'next/server';
-import { OpenAI } from 'openai';
+import { GoogleGenAI, Type } from '@google/genai';
+
+const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
 export async function POST(request: Request) {
   try {
     const { image } = await request.json();
-    
-    const apiKey = process.env.OPENAI_API_KEY;
-    if (!apiKey) {
-      return NextResponse.json({ error: 'OPENAI_API_KEY environment variable is not set' }, { status: 500 });
+    if (!image) {
+      return NextResponse.json({ error: 'Görsel verisi eksik' }, { status: 400 });
     }
 
-    const openai = new OpenAI({ apiKey });
+    const base64Data = image.split(',')[1] || image;
 
-    const systemPrompt = `Sen dünyanın en gelişmiş menü okuma ve OCR asistanısın. Görevin, sana verilen menü görselindeki TÜM yazıları satır satır analiz etmek, fiyat-ürün eşleşmelerini hatasız yakalamaktır.
-    KURALLAR:
-    1. Görseldeki her bir sütunu, köşeyi ve küçük yazıyı tara. Tek bir ürünü bile atlama.
-    2. Eğer bir metnin yanında veya altında sayısal bir değer (₺, $, veya sadece rakam) varsa, bu kesinlikle bir üründür.
-    3. Ürün açıklamalarını veya alt başlıkları ana ürün adının içine dahil etme, onları temizle.
-    4. Çıktıyı kesinlikle ve sadece şu JSON formatında dön: [{"name": "Ürün Adı", "price": 150, "category": "Kategori Adı"}]`;
-
-    const response = await openai.chat.completions.create({
-      model: "gpt-4o",
-      messages: [
-        { role: "system", content: systemPrompt },
+    const response = await ai.models.generateContent({
+      model: 'gemini-2.5-flash',
+      contents: [
         {
-          role: "user",
-          content: [
-            { type: "text", text: "Bu menü görselindeki tüm kategorileri ve ürünleri analiz et." },
-            { type: "image_url", image_url: { url: image } }
-          ],
-        },
+          role: 'user',
+          parts: [
+            { text: "Görevin, sana verilen restoran/kafe menü görselindeki TÜM yazıları satır satır analiz etmek, fiyat-ürün eşleşmelerini hatasız yakalamaktır. Görselin arkasındaki büyük 'COFFEE' yazısı gibi filigranları tamamen yok say ve öndeki ürünlere odaklan. Fiyat fontlarındaki 'S40', 'S60' gibi stilize 'S' harflerini veya para birimi simgelerini temizle, sadece saf sayısal değeri al. Tek bir ürünü bile atlama!" },
+            {
+              inlineData: {
+                mimeType: 'image/jpeg',
+                data: base64Data
+              }
+            }
+          ]
+        }
       ],
-      response_format: { type: "json_object" }
+      config: {
+        responseMimeType: 'application/json',
+        responseSchema: {
+          type: Type.OBJECT,
+          properties: {
+            products: {
+              type: Type.ARRAY,
+              items: {
+                type: Type.OBJECT,
+                properties: {
+                  name: { type: Type.STRING },
+                  price: { type: Type.STRING },
+                  category: { type: Type.STRING }
+                },
+                required: ['name', 'price', 'category']
+              }
+            }
+          },
+          required: ['products']
+        }
+      }
     });
 
-    const rawContent = response.choices[0].message.content || '{}';
-    const parsedData = JSON.parse(rawContent);
+    const resultText = response.text;
+    const parsedData = JSON.parse(resultText || '{"products":[]}');
 
-    const cleanProducts = (parsedData.products || parsedData).map((product: any) => {
+    const cleanProducts = parsedData.products.map((product: any) => {
       let rawPrice = String(product.price);
       let numericPrice = parseFloat(rawPrice.replace(/[^0-9.]/g, ''));
-      
       return {
         name: product.name.trim(),
         price: isNaN(numericPrice) ? 0 : numericPrice,
