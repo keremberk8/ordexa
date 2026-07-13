@@ -3,6 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getCafeById } from '@/lib/db/services/cafeService';
+import { cleanupAllTestData } from './cleanup';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -30,6 +31,10 @@ function SettingsContent() {
     showTax: true,
     currency: '₺',
     closingTime: '23:00',
+    enableWaiterCall: true,
+    enableOnlineOrders: true,
+    cafeTitle: '',
+    cafeSubtitle: '',
   });
 
   useEffect(() => {
@@ -56,6 +61,10 @@ function SettingsContent() {
             showTax: cafe.show_tax !== false,
             currency: cafe.currency || '₺',
             closingTime: '23:00', // Default closing time
+            enableWaiterCall: true,
+            enableOnlineOrders: true,
+            cafeTitle: cafe.name || '',
+            cafeSubtitle: cafe.description || '',
           });
         } else {
           setError(cafeResult.error.message);
@@ -85,6 +94,34 @@ function SettingsContent() {
       alert("Ayarlar kaydedildi!");
     } catch (err) {
       alert("Kayıt hatası: " + (err instanceof Error ? err.message : 'Bilinmeyen hata'));
+    }
+    
+    setSaving(false);
+  };
+
+  const handleCleanup = async () => {
+    if (!cafeId) {
+      alert("Kafe bilgisi bulunamadı");
+      return;
+    }
+
+    if (!confirm('Eski siparişleri ve garson bildirimlerini temizlemek istediğinizden emin misiniz? Bu işlem geri alınamaz.')) {
+      return;
+    }
+
+    setSaving(true);
+    
+    try {
+      const result = await cleanupAllTestData(cafeId);
+      
+      if (result.orders.ok && result.serviceCalls.ok) {
+        alert("Eski veriler başarıyla temizlendi!");
+      } else {
+        alert("Temizleme sırasında hata oluştu: " + 
+          (result.orders.error || result.serviceCalls.error || 'Bilinmeyen hata'));
+      }
+    } catch (err) {
+      alert("Temizleme hatası: " + (err instanceof Error ? err.message : 'Bilinmeyen hata'));
     }
     
     setSaving(false);
@@ -231,27 +268,103 @@ function SettingsContent() {
           </CardContent>
         </Card>
 
+        {/* Müşteri Özellikleri */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Müşteri Özellikleri</CardTitle>
+            <CardDescription>Müşteri deneyimi ayarları</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="enableWaiterCall">Garson Çağırma Sistemi</Label>
+                <p className="text-sm text-muted-foreground">
+                  Müşteriler masadan garson çağırabilsin mi?
+                </p>
+              </div>
+              <Switch
+                id="enableWaiterCall"
+                checked={settings.enableWaiterCall}
+                onCheckedChange={(checked) => setSettings({ ...settings, enableWaiterCall: checked })}
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="enableOnlineOrders">Masadan Online Sipariş</Label>
+                <p className="text-sm text-muted-foreground">
+                  Müşteriler kendileri sipariş geçebilsin mi?
+                </p>
+              </div>
+              <Switch
+                id="enableOnlineOrders"
+                checked={settings.enableOnlineOrders}
+                onCheckedChange={(checked) => setSettings({ ...settings, enableOnlineOrders: checked })}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
         {/* Para Birimi */}
         <Card>
           <CardHeader>
             <CardTitle>Para Birimi</CardTitle>
             <CardDescription>Fiyat gösteriminde kullanılacak para birimi</CardDescription>
           </CardHeader>
-          <CardContent>
+          <CardContent className="space-y-4">
             <div>
-              <Label htmlFor="currency">Para Birimi Sembolü</Label>
-              <Input
+              <Label htmlFor="currency">Para Birimi</Label>
+              <select
                 id="currency"
                 value={settings.currency}
                 onChange={(e) => setSettings({ ...settings, currency: e.target.value })}
-                placeholder="Örn: ₺, $, €"
+                className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+              >
+                <option value="₺">Türk Lirası (₺)</option>
+                <option value="$">Amerikan Doları ($)</option>
+                <option value="€">Euro (€)</option>
+                <option value="£">İngiliz Sterlini (£)</option>
+              </select>
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Kafe Başlığı */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Kafe Başlığı</CardTitle>
+            <CardDescription>Müşteri menüsünde görünecek başlık ve alt metin</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="cafeTitle">Kafe Başlığı</Label>
+              <Input
+                id="cafeTitle"
+                value={settings.cafeTitle}
+                onChange={(e) => setSettings({ ...settings, cafeTitle: e.target.value })}
+                placeholder="Örn: Ordexa Cafe"
+              />
+            </div>
+            <div>
+              <Label htmlFor="cafeSubtitle">Alt Metin</Label>
+              <Input
+                id="cafeSubtitle"
+                value={settings.cafeSubtitle}
+                onChange={(e) => setSettings({ ...settings, cafeSubtitle: e.target.value })}
+                placeholder="Örn: Lezzetli anlar burada"
               />
             </div>
           </CardContent>
         </Card>
 
         {/* Kaydet Butonu */}
-        <div className="flex justify-end">
+        <div className="flex justify-end gap-4">
+          <Button
+            onClick={handleCleanup}
+            disabled={saving}
+            variant="destructive"
+          >
+            {saving ? 'Temizleniyor...' : 'Eski Verileri Temizle'}
+          </Button>
           <Button
             onClick={handleSave}
             disabled={saving}

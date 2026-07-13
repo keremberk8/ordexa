@@ -13,6 +13,11 @@ export function middleware(request: NextRequest) {
     return NextResponse.next();
   }
 
+  // Ayrıca /order-status rotasını da muaf tut (müşteri sipariş durumunu görebilsin)
+  if (pathname === '/order-status') {
+    return NextResponse.next();
+  }
+
   // 2. Sadece ve sadece admin sayfalarında auth kontrolü yap
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
     const authCookie = request.cookies.get('auth-token');

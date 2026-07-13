@@ -198,6 +198,7 @@ function AdminMenuContent() {
     
     const result = await deleteCampaign(campaignId);
     if (result.ok) {
+      // Remove from local state immediately
       setCampaigns(campaigns.filter(c => c.id !== campaignId));
     } else {
       alert(result.error.message);
@@ -239,6 +240,7 @@ function AdminMenuContent() {
     
     const result = await deleteCoupon(couponId);
     if (result.ok) {
+      // Remove from local state immediately
       setCoupons(coupons.filter(c => c.id !== couponId));
     } else {
       alert(result.error.message);
@@ -1116,6 +1118,124 @@ function AdminMenuContent() {
               )}
             </CardContent>
           </Card>
+
+          {/* Product Edit Dialog */}
+          <Dialog open={productDialogOpen} onOpenChange={setProductDialogOpen}>
+            <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto" style={{ backgroundColor: '#ffffff', borderRadius: '12px', padding: '20px', maxWidth: '600px', width: '90vw' }}>
+              <DialogHeader>
+                <DialogTitle style={{ fontSize: '20px', fontWeight: 'bold', color: '#1e293b' }}>{editingProduct ? 'Ürün Düzenle' : 'Yeni Ürün'}</DialogTitle>
+                <DialogDescription style={{ color: '#64748b' }}>Ürün bilgilerini girin</DialogDescription>
+              </DialogHeader>
+              <form onSubmit={handleProductSubmit} className="space-y-4">
+                <div>
+                  <Label htmlFor="name">Ürün Adı</Label>
+                  <Input
+                    id="name"
+                    value={productForm.name}
+                    onChange={(e) => setProductForm({ ...productForm, name: e.target.value })}
+                    required
+                    placeholder="Örn: Hamburger"
+                  />
+                </div>
+                <div>
+                  <Label htmlFor="description">Açıklama</Label>
+                  <Input
+                    id="description"
+                    value={productForm.description}
+                    onChange={(e) => setProductForm({ ...productForm, description: e.target.value })}
+                    placeholder="Ürün açıklaması"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="price">Fiyat (₺)</Label>
+                    <Input
+                      id="price"
+                      type="number"
+                      step="0.01"
+                      value={productForm.price}
+                      onChange={(e) => setProductForm({ ...productForm, price: parseFloat(e.target.value) || 0 })}
+                      required
+                      placeholder="Örn: 50"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="category_id">Kategori</Label>
+                    <select
+                      id="category_id"
+                      value={productForm.category_id}
+                      onChange={(e) => setProductForm({ ...productForm, category_id: e.target.value })}
+                      className="flex h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm"
+                      required
+                    >
+                      <option value="">Kategori Seçin</option>
+                      {categories.map(cat => (
+                        <option key={cat.id} value={cat.id}>{cat.name}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="image_url">Görsel URL</Label>
+                  <Input
+                    id="image_url"
+                    value={productForm.image_url}
+                    onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
+                    placeholder="https://example.com/image.jpg"
+                  />
+                </div>
+                <div className="grid grid-cols-2 gap-4">
+                  <div>
+                    <Label htmlFor="stock">Stok (Boş bırakılırsa sınırsız)</Label>
+                    <Input
+                      id="stock"
+                      type="number"
+                      value={productForm.stock || ''}
+                      onChange={(e) => setProductForm({ ...productForm, stock: e.target.value ? parseInt(e.target.value) : null })}
+                      placeholder="Sınırsız için boş bırakın"
+                    />
+                  </div>
+                  <div>
+                    <Label htmlFor="sort_order">Sıra</Label>
+                    <Input
+                      id="sort_order"
+                      type="number"
+                      value={productForm.sort_order}
+                      onChange={(e) => setProductForm({ ...productForm, sort_order: parseInt(e.target.value) || 0 })}
+                      placeholder="0"
+                    />
+                  </div>
+                </div>
+                <div className="flex gap-4">
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="is_available"
+                      checked={productForm.is_available}
+                      onChange={(e) => setProductForm({ ...productForm, is_available: e.target.checked })}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor="is_available">Mevcut</Label>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      id="is_featured"
+                      checked={productForm.is_featured}
+                      onChange={(e) => setProductForm({ ...productForm, is_featured: e.target.checked })}
+                      className="h-4 w-4"
+                    />
+                    <Label htmlFor="is_featured">Öne Çıkan</Label>
+                  </div>
+                </div>
+                <DialogFooter>
+                  <Button type="submit" style={{ backgroundColor: '#3b82f6', color: '#ffffff', padding: '12px 24px' }}>
+                    {editingProduct ? 'Güncelle' : 'Oluştur'}
+                  </Button>
+                </DialogFooter>
+              </form>
+            </DialogContent>
+          </Dialog>
         </div>
       ) : activeTab === 'campaigns' ? (
         <div className="space-y-6">
