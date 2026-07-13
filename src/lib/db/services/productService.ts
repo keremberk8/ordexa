@@ -133,7 +133,15 @@ export async function getProductsByCafeForAdmin(cafeId: string): Promise<Service
       return { ok: false, error: serviceError };
     }
 
-    return { ok: true, data: data as ProductAdminSelect[] };
+    // Add fallback icons for products without icons
+    const productsWithIcons = (data as ProductAdminSelect[]).map(product => {
+      if (!product.icon || product.icon.trim() === '') {
+        return { ...product, icon: predictIconFallback(product.name) };
+      }
+      return product;
+    });
+
+    return { ok: true, data: productsWithIcons };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'UNKNOWN_ERROR',
@@ -142,6 +150,52 @@ export async function getProductsByCafeForAdmin(cafeId: string): Promise<Service
     };
     return { ok: false, error: serviceError };
   }
+}
+
+// Fallback icon prediction function for old products
+function predictIconFallback(productName: string): string {
+  const lowerName = productName.toLowerCase();
+  
+  if (lowerName.includes('burger') || lowerName.includes('hamburger') || lowerName.includes('sandviç') || lowerName.includes('tost')) {
+    return '🍔';
+  }
+  if (lowerName.includes('pizza')) {
+    return '🍕';
+  }
+  if (lowerName.includes('salata')) {
+    return '🥗';
+  }
+  if (lowerName.includes('çorba')) {
+    return '🍲';
+  }
+  if (lowerName.includes('tavuk')) {
+    return '🍗';
+  }
+  if (lowerName.includes('kahve') || lowerName.includes('latte') || lowerName.includes('espresso') || 
+      lowerName.includes('americano') || lowerName.includes('cappuccino') || lowerName.includes('mocha') ||
+      lowerName.includes('filtre') || lowerName.includes('türk')) {
+    return '☕';
+  }
+  if (lowerName.includes('çay')) {
+    return '🍵';
+  }
+  if (lowerName.includes('su') || lowerName.includes('soda') || lowerName.includes('kola') ||
+      lowerName.includes('fanta') || lowerName.includes('sprite') || lowerName.includes('gazoz') ||
+      lowerName.includes('meyve suyu') || lowerName.includes('limonata') || lowerName.includes('ayran')) {
+    return '🥤';
+  }
+  if (lowerName.includes('tatlı') || lowerName.includes('pasta') || lowerName.includes('cheesecake') ||
+      lowerName.includes('tiramisu') || lowerName.includes('brownie') || lowerName.includes('pancake') ||
+      lowerName.includes('crepe') || lowerName.includes('trileçe')) {
+    return '🍰';
+  }
+  if (lowerName.includes('yemek') || lowerName.includes('tost') || lowerName.includes('sandviç') ||
+      lowerName.includes('burger') || lowerName.includes('pizza') || lowerName.includes('makarna') ||
+      lowerName.includes('hamburger')) {
+    return '🍽️';
+  }
+  
+  return '🍽️';
 }
 
 /**

@@ -219,17 +219,19 @@ function AdminOrdersContent() {
     const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
 
     if (result.ok) {
-      // If order is cancelled, archive to history
+      // If order is cancelled, archive to history and remove from active list
       if (newStatus === ORDER_STATUSES.CANCELLED) {
         const order = orders.find(o => o.id === orderId);
         if (order) {
           await archiveOrderToHistory(orderId, ORDER_STATUSES.CANCELLED, order.payment_method || undefined, order.payment_status || undefined);
         }
+        // Remove cancelled order from active orders list
+        setOrders(orders.filter(order => order.id !== orderId));
+      } else {
+        setOrders(orders.map(order =>
+          order.id === orderId ? { ...order, status: newStatus } : order
+        ));
       }
-
-      setOrders(orders.map(order =>
-        order.id === orderId ? { ...order, status: newStatus } : order
-      ));
     } else {
       alert(result.error.message);
     }
@@ -277,11 +279,8 @@ function AdminOrdersContent() {
         // Update monthly revenue
         await updateMonthlyRevenue(cafeId, selectedOrder.final_amount);
 
-        setOrders(orders.map(order =>
-          order.id === selectedOrder.id
-            ? { ...order, payment_status: PAYMENT_STATUSES.PAID, status: ORDER_STATUSES.COMPLETED }
-            : order
-        ));
+        // Remove completed order from active orders list
+        setOrders(orders.filter(order => order.id !== selectedOrder.id));
         alert("Ödeme alındı ve hesap kapatıldı");
       }
     } else {

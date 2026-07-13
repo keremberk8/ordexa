@@ -1133,21 +1133,7 @@ function AdminMenuContent() {
                           <Button 
                             variant="outline" 
                             size="sm"
-                            onClick={() => {
-                              setEditingProduct(product);
-                              setProductForm({
-                                name: product.name,
-                                description: product.description || '',
-                                price: product.price,
-                                image_url: product.image_url || '',
-                                category_id: product.category_id || '',
-                                is_available: product.is_available,
-                                is_featured: product.is_featured,
-                                sort_order: product.sort_order,
-                                stock: (product.stock as number) || 0,
-                              });
-                              setProductDialogOpen(true);
-                            }}
+                            onClick={() => editProduct(product)}
                             className="flex-1"
                           >
                             Düzenle

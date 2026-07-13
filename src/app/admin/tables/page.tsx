@@ -288,6 +288,7 @@ function AdminTablesContent() {
   };
 
   const generateQrUrl = (tableNumber: string) => {
+    // Use window.location.origin for dynamic domain detection in all environments
     const baseUrl = typeof window !== 'undefined' ? window.location.origin : '';
     if (!cafeSlug) {
       console.error('Cafe slug is null, cannot generate QR URL');
@@ -772,29 +773,36 @@ function AdminTablesContent() {
               Bu masanın QR kodunu görüntüleyin veya yazdırın
             </DialogDescription>
           </DialogHeader>
-          {selectedTableForQr && (
-            <div className="flex flex-col items-center gap-4">
-              <div className="bg-white p-4 rounded-lg border">
-                <QRCodeSVG
-                  value={generateQrUrl(selectedTableForQr.table_number)}
-                  size={200}
-                  level="H"
-                  includeMargin={true}
-                />
+          {selectedTableForQr ? (
+            cafeSlug ? (
+              <div className="flex flex-col items-center gap-4">
+                <div className="bg-white p-4 rounded-lg border">
+                  <QRCodeSVG
+                    value={generateQrUrl(selectedTableForQr.table_number)}
+                    size={200}
+                    level="H"
+                    includeMargin={true}
+                  />
+                </div>
+                <div className="text-center">
+                  <p className="text-sm text-muted-foreground mb-2">
+                    {generateQrUrl(selectedTableForQr.table_number)}
+                  </p>
+                  <p className="text-xs text-muted-foreground">
+                    Kapasite: {selectedTableForQr.capacity} kişi
+                  </p>
+                </div>
               </div>
-              <div className="text-center">
-                <p className="text-sm text-muted-foreground mb-2">
-                  {generateQrUrl(selectedTableForQr.table_number)}
-                </p>
-                <p className="text-xs text-muted-foreground">
-                  Kapasite: {selectedTableForQr.capacity} kişi
-                </p>
+            ) : (
+              <div className="text-center py-8 text-red-600">
+                <p>Kafe slug bulunamadı. Lütfen sayfayı yenileyin.</p>
               </div>
-            </div>
-          )}
+            )
+          ) : null}
           <DialogFooter>
             <Button
-              onClick={() => selectedTableForQr && handleQrPrint(selectedTableForQr)}
+              onClick={() => selectedTableForQr && cafeSlug && handleQrPrint(selectedTableForQr)}
+              disabled={!cafeSlug}
               className="gap-2"
             >
               🖨️ Bu Masayı Yazdır
