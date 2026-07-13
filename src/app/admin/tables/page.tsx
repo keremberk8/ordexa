@@ -67,42 +67,60 @@ function AdminTablesContent() {
 
   useEffect(() => {
     async function fetchData() {
-      if (!cafeId) {
+      setLoading(true);
+      
+      // Try to get cafe from URL params or auth session
+      let targetCafeId = cafeId;
+      
+      if (!targetCafeId) {
+        try {
+          const supabase = createClient();
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data: profileData, error: profileError } = await supabase
+              .from('profiles')
+              .select('cafe_id')
+              .eq('id', user.id)
+              .single();
+            
+            if (profileError) {
+              console.error('Error fetching profile:', profileError);
+            } else if (profileData && profileData.cafe_id) {
+              targetCafeId = profileData.cafe_id;
+              // Fetch cafe slug separately
+              const cafeResult = await getCafeById(targetCafeId);
+              if (cafeResult.ok && cafeResult.data.slug) {
+                setCafeSlug(cafeResult.data.slug);
+                localStorage.setItem(`cafe_slug_${targetCafeId}`, cafeResult.data.slug);
+              }
+            }
+          }
+        } catch (error) {
+          console.error('Error fetching cafe from auth:', error);
+        }
+      }
+      
+      if (!targetCafeId) {
         setLoading(false);
         return;
       }
-
-      setLoading(true);
       
-      // Fetch cafe slug for QR codes - aggressive retry
-      async function fetchCafeSlug() {
+      // Fetch cafe slug for QR codes if not already set
+      if (!cafeSlug) {
         try {
-          if (!cafeId) return false;
-          const cafeResult = await getCafeById(cafeId);
+          const cafeResult = await getCafeById(targetCafeId);
           if (cafeResult.ok && cafeResult.data.slug) {
             setCafeSlug(cafeResult.data.slug);
-            localStorage.setItem(`cafe_slug_${cafeId}`, cafeResult.data.slug);
-            return true;
+            localStorage.setItem(`cafe_slug_${targetCafeId}`, cafeResult.data.slug);
           }
-          return false;
         } catch (error) {
           console.error('Error fetching cafe slug:', error);
-          return false;
         }
       }
-
-      // Try localStorage first
-      const cachedSlug = cafeId ? localStorage.getItem(`cafe_slug_${cafeId}`) : null;
-      if (cachedSlug) {
-        setCafeSlug(cachedSlug);
-      }
-
-      // Always fetch fresh data
-      await fetchCafeSlug();
       
       const [tablesResult, allTablesResult] = await Promise.all([
-        getTablesWithOccupancyByCafe(cafeId),
-        getTablesByCafe(cafeId),
+        getTablesWithOccupancyByCafe(targetCafeId),
+        getTablesByCafe(targetCafeId),
       ]);
       
       if (tablesResult.ok) {
@@ -110,7 +128,7 @@ function AdminTablesContent() {
         const tablesWithAmounts = await Promise.all(
           tablesResult.data.map(async (table) => {
             if (table.is_occupied) {
-              const ordersResult = await getTableOpenOrdersByCafe(cafeId, table.id);
+              const ordersResult = await getTableOpenOrdersByCafe(targetCafeId, table.id);
               if (ordersResult.ok && ordersResult.data.length > 0) {
                 const totalAmount = ordersResult.data.reduce((sum, order) => sum + order.final_amount, 0);
                 return { ...table, current_amount: totalAmount };
@@ -132,28 +150,28 @@ function AdminTablesContent() {
     fetchData();
 
     // Setup realtime subscriptions
-    if (cafeId) {
+    if (targetCafeId) {
       const supabase = createClient();
       
       // Subscribe to orders for table occupancy updates
       const ordersChannel = supabase
-        .channel(`orders-tables-${cafeId}`)
+        .channel(`orders-tables-${targetCafeId}`)
         .on(
           'postgres_changes',
           {
             event: '*',
             schema: 'public',
             table: 'orders',
-            filter: `cafe_id=eq.${cafeId}`,
+            filter: `cafe_id=eq.${targetCafeId}`,
           },
           (payload) => {
             console.log('Order change (tables):', payload);
             // Refresh tables with occupancy on order changes
-            getTablesWithOccupancyByCafe(cafeId).then(result => {
+            getTablesWithOccupancyByCafe(targetCafeId).then(result => {
               if (result.ok) {
                 const tablesWithAmounts = result.data.map(async (table) => {
                   if (table.is_occupied) {
-                    const ordersResult = await getTableOpenOrdersByCafe(cafeId, table.id);
+                    const ordersResult = await getTableOpenOrdersByCafe(targetCafeId, table.id);
                     if (ordersResult.ok && ordersResult.data.length > 0) {
                       const totalAmount = ordersResult.data.reduce((sum, order) => sum + order.final_amount, 0);
                       return { ...table, current_amount: totalAmount };
@@ -170,14 +188,14 @@ function AdminTablesContent() {
 
       // Subscribe to service calls
       const serviceCallsChannel = supabase
-        .channel(`service_calls-tables-${cafeId}`)
+        .channel(`service_calls-tables-${targetCafeId}`)
         .on(
           'postgres_changes',
           {
             event: '*',
             schema: 'public',
             table: 'service_calls',
-            filter: `cafe_id=eq.${cafeId}`,
+            filter: `cafe_id=eq.${targetCafeId}`,
           },
           (payload) => {
             console.log('Service call change (tables):', payload);
@@ -196,7 +214,8 @@ function AdminTablesContent() {
   const handleTableSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!cafeId) {
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
@@ -207,7 +226,7 @@ function AdminTablesContent() {
     }
 
     if (editingTable) {
-      const result = await updateTableForCafe(cafeId, editingTable.id, tableForm);
+      const result = await updateTableForCafe(targetCafeId, editingTable.id, tableForm);
       if (result.ok) {
         setAllTables(allTables.map(t => t.id === editingTable.id ? result.data : t));
         alert("Masa güncellendi");
@@ -215,7 +234,7 @@ function AdminTablesContent() {
         alert(`Hata: ${result.error.message}`);
       }
     } else {
-      const result = await createTableForCafe(cafeId, tableForm);
+      const result = await createTableForCafe(targetCafeId, tableForm);
       if (result.ok) {
         setAllTables([...allTables, result.data]);
         alert("Masa oluşturuldu");
@@ -229,21 +248,22 @@ function AdminTablesContent() {
     setTableForm({ table_number: '', name: '', capacity: 4, location: 'indoor', is_active: true });
     
     // Refresh tables with occupancy
-    const tablesResult = await getTablesWithOccupancyByCafe(cafeId);
+    const tablesResult = await getTablesWithOccupancyByCafe(targetCafeId);
     if (tablesResult.ok) {
       setTables(tablesResult.data);
     }
   };
 
   const handleToggleOccupancy = async (table: TableWithOccupancy) => {
-    if (!cafeId) {
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
 
     const newOccupiedStatus = !table.is_occupied;
     
-    const result = await updateTableForCafe(cafeId, table.id, {
+    const result = await updateTableForCafe(targetCafeId, table.id, {
       is_occupied: newOccupiedStatus
     });
 
@@ -256,13 +276,14 @@ function AdminTablesContent() {
   };
 
   const handleDeleteTable = async (tableId: string) => {
-    if (!cafeId) return;
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) return;
     
     if (!confirm("Bu masayı silmek istediğinize emin misiniz?")) {
       return;
     }
 
-    const result = await softDeleteTableForCafe(cafeId, tableId);
+    const result = await softDeleteTableForCafe(targetCafeId, tableId);
     if (result.ok) {
       setAllTables(allTables.filter(t => t.id !== tableId));
       setTables(tables.filter(t => t.id !== tableId));
@@ -273,10 +294,11 @@ function AdminTablesContent() {
   };
 
   const handleTableClick = async (table: TableWithOccupancy) => {
-    if (!cafeId) return;
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) return;
     
     setSelectedTable(table);
-    const ordersResult = await getTableOpenOrdersByCafe(cafeId, table.id);
+    const ordersResult = await getTableOpenOrdersByCafe(targetCafeId, table.id);
     if (ordersResult.ok) {
       setSelectedTableOrders(ordersResult.data);
       setOrderModalOpen(true);
@@ -284,7 +306,8 @@ function AdminTablesContent() {
   };
 
   const handleReduceOrderItem = async (orderId: string, productId: string, currentQuantity: number) => {
-    if (!cafeId) return;
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) return;
     
     if (currentQuantity <= 1) {
       if (!confirm('Bu ürünü siparişten kaldırmak istediğinizden emin misiniz?')) return;
@@ -296,7 +319,7 @@ function AdminTablesContent() {
     if (result.ok) {
       // Refresh orders
       if (selectedTable) {
-        const ordersResult = await getTableOpenOrdersByCafe(cafeId, selectedTable.id);
+        const ordersResult = await getTableOpenOrdersByCafe(targetCafeId, selectedTable.id);
         if (ordersResult.ok) {
           setSelectedTableOrders(ordersResult.data);
         }
@@ -318,9 +341,10 @@ function AdminTablesContent() {
   };
 
   const handleQrPrint = (table: TableAdminSelect) => {
-    if (!cafeSlug && cafeId) {
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!cafeSlug && targetCafeId) {
       // Try to fetch cafe slug again before printing
-      getCafeById(cafeId).then(result => {
+      getCafeById(targetCafeId).then(result => {
         if (result.ok && result.data.slug) {
           setCafeSlug(result.data.slug);
           setTimeout(() => handleQrPrint(table), 100);
@@ -429,7 +453,8 @@ function AdminTablesContent() {
     setDialogOpen(true);
   };
 
-  if (!cafeId) {
+  const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+  if (!targetCafeId) {
     return (
       <div className="container mx-auto px-4 py-8">
         <Card className="max-w-md mx-auto">
@@ -804,35 +829,35 @@ function AdminTablesContent() {
   <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
     <div className="flex justify-around py-3">
       <button
-        onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/orders?cafe_id=${targetCafeId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">📋</span>
         <span>Siparişler</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/tables?cafe_id=${targetCafeId}`)}
         className="flex flex-col items-center gap-1 text-sm text-primary"
       >
         <span className="text-xl">🪑</span>
         <span>Masalar</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/kitchen?cafe_id=${targetCafeId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">🍳</span>
         <span>Mutfak</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/bar?cafe_id=${targetCafeId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">🍺</span>
         <span>Bar</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/analytics?cafe_id=${targetCafeId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">📊</span>

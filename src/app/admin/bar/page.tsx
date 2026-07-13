@@ -203,11 +203,11 @@ function BarContent() {
       <>
       <div className="flex items-center justify-between mb-4">
         <Badge variant="outline" className="text-lg px-4 py-2">
-          {orders.length} Aktif Sipariş
+          {orders.filter(o => o.status !== 'cancelled' && o.status !== 'completed').length} Aktif Sipariş
         </Badge>
       </div>
 
-      {orders.length === 0 ? (
+      {orders.filter(o => o.status !== 'cancelled' && o.status !== 'completed').length === 0 ? (
         <Card>
           <CardContent className="pt-12 text-center">
             <div className="text-6xl mb-4">🍺</div>
@@ -217,7 +217,7 @@ function BarContent() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {orders.map((order) => (
+          {orders.filter(o => o.status !== 'cancelled' && o.status !== 'completed').map((order) => (
             <Card key={order.id} className="border-2 border-blue-200">
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between">

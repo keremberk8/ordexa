@@ -4,6 +4,7 @@ import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { getCafeById } from '@/lib/db/services/cafeService';
 import { cleanupAllTestData } from './cleanup';
+import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -33,22 +34,54 @@ function SettingsContent() {
     closingTime: '23:00',
     enableWaiterCall: true,
     enableOnlineOrders: true,
+    enableBillRequest: true,
+    minimumOrderAmount: 0,
+    welcomeMessage: '',
     cafeTitle: '',
     cafeSubtitle: '',
   });
 
   useEffect(() => {
     async function fetchData() {
-      if (!cafeId) {
-        setLoading(false);
-        setError("Kafe bilgisi bulunamadı");
-        return;
-      }
-
       setLoading(true);
       
       try {
-        const cafeResult = await getCafeById(cafeId);
+        const supabase = createClient();
+        
+        // First, try to get cafe from URL params
+        let targetCafeId = cafeId;
+        
+        // If no cafeId from URL, try to fetch from auth session
+        if (!targetCafeId) {
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            // Fetch cafe_id from profiles table
+            const { data: profileData, error: profileError } = await supabase
+              .from('profiles')
+              .select('cafe_id')
+              .eq('id', user.id)
+              .single();
+            
+            if (profileError) {
+              console.error('Error fetching profile:', profileError);
+              setError("Kafe bilgisi bulunamadı. Lütfen giriş yapın.");
+              setLoading(false);
+              return;
+            }
+            
+            if (profileData && profileData.cafe_id) {
+              targetCafeId = profileData.cafe_id;
+            }
+          }
+        }
+        
+        if (!targetCafeId) {
+          setError("Kafe bilgisi bulunamadı");
+          setLoading(false);
+          return;
+        }
+
+        const cafeResult = await getCafeById(targetCafeId);
         if (cafeResult.ok) {
           const cafe = cafeResult.data;
           setSettings({
@@ -60,9 +93,12 @@ function SettingsContent() {
             taxRate: cafe.tax_rate || 18,
             showTax: cafe.show_tax !== false,
             currency: cafe.currency || '₺',
-            closingTime: '23:00', // Default closing time
+            closingTime: '23:00',
             enableWaiterCall: true,
             enableOnlineOrders: true,
+            enableBillRequest: true,
+            minimumOrderAmount: 0,
+            welcomeMessage: '',
             cafeTitle: cafe.name || '',
             cafeSubtitle: cafe.description || '',
           });
@@ -299,6 +335,48 @@ function SettingsContent() {
                 id="enableOnlineOrders"
                 checked={settings.enableOnlineOrders}
                 onCheckedChange={(checked) => setSettings({ ...settings, enableOnlineOrders: checked })}
+              />
+            </div>
+            <div className="flex items-center justify-between">
+              <div>
+                <Label htmlFor="enableBillRequest">Masada Hesap İsteme</Label>
+                <p className="text-sm text-muted-foreground">
+                  Müşteriler hesap isteyebilsin mi?
+                </p>
+              </div>
+              <Switch
+                id="enableBillRequest"
+                checked={settings.enableBillRequest}
+                onCheckedChange={(checked) => setSettings({ ...settings, enableBillRequest: checked })}
+              />
+            </div>
+          </CardContent>
+        </Card>
+
+        {/* Sipariş Ayarları */}
+        <Card>
+          <CardHeader>
+            <CardTitle>Sipariş Ayarları</CardTitle>
+            <CardDescription>Sipariş limitleri ve mesajlar</CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div>
+              <Label htmlFor="minimumOrderAmount">Minimum Sipariş Tutarı (₺)</Label>
+              <Input
+                id="minimumOrderAmount"
+                type="number"
+                value={settings.minimumOrderAmount}
+                onChange={(e) => setSettings({ ...settings, minimumOrderAmount: parseFloat(e.target.value) || 0 })}
+                placeholder="0"
+              />
+            </div>
+            <div>
+              <Label htmlFor="welcomeMessage">Hoş Geldiniz Mesajı</Label>
+              <Input
+                id="welcomeMessage"
+                value={settings.welcomeMessage}
+                onChange={(e) => setSettings({ ...settings, welcomeMessage: e.target.value })}
+                placeholder="Örn: Piccolo Mondo'ya Hoş Geldiniz!"
               />
             </div>
           </CardContent>
