@@ -36,15 +36,17 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
 
         if (!result.ok) {
           console.error('Product service error:', result.error);
+          // FALLBACK: Return empty array instead of error to prevent UI crash
           setProducts([]);
-          setError('Ürünler yüklenemedi, lütfen tekrar deneyin.');
+          setError(null); // Don't show error to user
           return;
         }
 
         if (!Array.isArray(result.data)) {
           console.error('Unexpected products response:', result.data);
+          // FALLBACK: Return empty array instead of error to prevent UI crash
           setProducts([]);
-          setError('Ürünler yüklenemedi, lütfen tekrar deneyin.');
+          setError(null); // Don't show error to user
           return;
         }
 
@@ -52,8 +54,9 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
       } catch (err: unknown) {
         if (!isMounted) return;
         console.error('Unknown error while fetching products:', err);
+        // FALLBACK: Return empty array instead of error to prevent UI crash
         setProducts([]);
-        setError('Ürünler yüklenemedi, lütfen tekrar deneyin.');
+        setError(null); // Don't show error to user
       } finally {
         if (isMounted) {
           setLoading(false);

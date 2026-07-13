@@ -82,6 +82,18 @@ function CafeMenuContent() {
   const [error, setError] = useState<string | null>(null);
   const [cafeIsActive, setCafeIsActive] = useState(true);
   const [enableOnlineOrders, setEnableOnlineOrders] = useState(true);
+  const [theme, setTheme] = useState<'orange' | 'dark' | 'green' | 'blue'>('orange');
+
+  // Theme color mapping
+  const getThemeColor = () => {
+    switch (theme) {
+      case 'orange': return '#f97316'; // orange-500
+      case 'dark': return '#1f2937'; // gray-800
+      case 'green': return '#16a34a'; // green-600
+      case 'blue': return '#2563eb'; // blue-600
+      default: return '#f97316';
+    }
+  };
   
   const [selectedCategoryId, setSelectedCategoryId] = useState<string | null>(null);
   const [filterType, setFilterType] = useState<'all' | 'featured' | 'today'>('all');
@@ -119,7 +131,7 @@ function CafeMenuContent() {
           console.warn('Cafe fetch failed, using fallback:', cafeResult.error.message);
           const fallbackCafe = {
             id: 'fallback-cafe-id',
-            name: 'Ordexa Cafe',
+            name: cafeSlug.charAt(0).toUpperCase() + cafeSlug.slice(1), // Use slug as name (capitalized)
             slug: cafeSlug,
             description: 'Dijital Menü',
             address: '',
@@ -166,6 +178,37 @@ function CafeMenuContent() {
         // Check if online orders are enabled from cafe settings
         const cafeSettings = cafeResult.data.settings as any || {};
         setEnableOnlineOrders(cafeSettings.enableOnlineOrders !== false);
+        setTheme(cafeSettings.theme || 'orange');
+        
+        // Fallback cafe also needs theme
+        const fallbackCafe = {
+          id: 'fallback-cafe-id',
+          name: 'Ordexa Cafe',
+          slug: cafeSlug,
+          description: 'Dijital Menü',
+          address: '',
+          phone: '',
+          email: '',
+          logo_url: null,
+          cover_image_url: null,
+          currency: '₺',
+          tax_rate: 18,
+          show_tax: true,
+          is_active: true,
+          settings: {
+            enableOnlineOrders: true,
+            theme: cafeSettings.theme || 'orange',
+            enableRatings: true,
+            showProductImages: true,
+            enableBillRequest: true,
+            enableBillRequestType: 'both',
+          }
+        };
+        setCafe(fallbackCafe);
+        setCafeId(fallbackCafe.id);
+        setCafeIsActive(true);
+        setEnableOnlineOrders(true);
+        setTheme(cafeSettings.theme || 'orange');
 
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
@@ -453,13 +496,14 @@ function CafeMenuContent() {
   }
 
   return (
-    <div className="min-h-screen bg-background flex">
+    <div className={`min-h-screen flex ${theme === 'dark' ? 'bg-stone-900 text-white' : 'bg-background'}`}>
       <Sidebar 
         cartCount={cartCount} 
         onCartClick={handleCartClick} 
         isAdmin={false} 
         tableNumber={table?.name || tableNumber}
         enableOnlineOrders={enableOnlineOrders}
+        theme={theme}
       />
       
       <div className="flex-1 lg:ml-[280px]">
@@ -511,9 +555,10 @@ function CafeMenuContent() {
                     onClick={() => { setSelectedCategoryId(null); setFilterType('all'); }}
                     className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       selectedCategoryId === null && filterType === 'all'
-                        ? 'bg-primary text-white border-primary'
+                        ? 'text-white'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
+                    style={selectedCategoryId === null && filterType === 'all' ? { backgroundColor: getThemeColor() } : {}}
                   >
                     <span className="text-xl">🍽️</span>
                     <span className="font-medium">Tümü</span>
@@ -522,9 +567,10 @@ function CafeMenuContent() {
                     onClick={() => { setSelectedCategoryId(null); setFilterType('featured'); }}
                     className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       filterType === 'featured'
-                        ? 'bg-primary text-white border-primary'
+                        ? 'text-white'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
+                    style={filterType === 'featured' ? { backgroundColor: getThemeColor() } : {}}
                   >
                     <span className="text-xl">⭐</span>
                     <span className="font-medium">Öne Çıkanlar</span>
@@ -533,9 +579,10 @@ function CafeMenuContent() {
                     onClick={() => { setSelectedCategoryId(null); setFilterType('today'); }}
                     className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                       filterType === 'today'
-                        ? 'bg-primary text-white border-primary'
+                        ? 'text-white'
                         : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                     }`}
+                    style={filterType === 'today' ? { backgroundColor: getThemeColor() } : {}}
                   >
                     <span className="text-xl">📅</span>
                     <span className="font-medium">Bugünün Önerisi</span>
@@ -546,10 +593,10 @@ function CafeMenuContent() {
                       onClick={() => { setSelectedCategoryId(category.id); setFilterType('all'); }}
                       className={`flex-shrink-0 px-6 py-3 rounded-button transition-all flex items-center gap-2 shadow-sm border border-stone-200 ${
                         selectedCategoryId === category.id && filterType === 'all'
-                          ? 'bg-primary text-white border-primary'
+                          ? 'text-white'
                           : 'bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200'
                       }`}
-                      style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || undefined, color: 'white' } : {}}
+                      style={selectedCategoryId === category.id && filterType === 'all' ? { backgroundColor: category.color || getThemeColor() } : {}}
                     >
                       <span className="text-xl">{category.icon || '📂'}</span>
                       <span className="font-medium">{category.name}</span>

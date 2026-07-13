@@ -37,8 +37,11 @@ function KitchenContent() {
       const ordersResult = await getOrdersByCafe(cafeId, true);
       
       if (ordersResult.ok) {
-        // Filter orders for kitchen items only
+        // Filter orders for kitchen items only and exclude cancelled/completed orders
         const kitchenOrders = ordersResult.data.filter(order => {
+          // Exclude cancelled and completed orders from active view
+          if (order.status === 'cancelled' || order.status === 'completed') return false;
+          
           if (!order.items) return false;
           return order.items.some((item: any) => {
             // Check if product belongs to kitchen department
@@ -95,6 +98,9 @@ function KitchenContent() {
             const ordersResult = await getOrdersByCafe(cafeId);
             if (ordersResult.ok) {
               const kitchenOrders = ordersResult.data.filter(order => {
+                // Exclude cancelled and completed orders from active view
+                if (order.status === 'cancelled' || order.status === 'completed') return false;
+                
                 if (!order.items) return false;
                 return order.items.some((item: any) => {
                   return item.product_department === 'kitchen' || !item.product_department;

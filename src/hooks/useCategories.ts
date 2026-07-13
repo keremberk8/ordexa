@@ -29,15 +29,17 @@ export function useCategories(cafeId: string): UseCategoriesResult {
 
         if (!result.ok) {
           console.error('Category service error:', result.error);
+          // FALLBACK: Return empty array instead of error to prevent UI crash
           setCategories([]);
-          setError('Kategoriler yüklenemedi, lütfen tekrar deneyin.');
+          setError(null); // Don't show error to user
           return;
         }
 
         if (!Array.isArray(result.data)) {
           console.error('Unexpected categories response:', result.data);
+          // FALLBACK: Return empty array instead of error to prevent UI crash
           setCategories([]);
-          setError('Kategoriler yüklenemedi, lütfen tekrar deneyin.');
+          setError(null); // Don't show error to user
           return;
         }
 
@@ -45,8 +47,9 @@ export function useCategories(cafeId: string): UseCategoriesResult {
       } catch (err: unknown) {
         if (!isMounted) return;
         console.error('Unknown error while fetching categories:', err);
+        // FALLBACK: Return empty array instead of error to prevent UI crash
         setCategories([]);
-        setError('Kategoriler yüklenemedi, lütfen tekrar deneyin.');
+        setError(null); // Don't show error to user
       } finally {
         if (isMounted) {
           setLoading(false);

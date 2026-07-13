@@ -4,10 +4,13 @@ import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import Tesseract from 'tesseract.js';
 import { MenuImporter } from '@/components/MenuImporter';
+import { getEmojiByProductName, EMOJI_GALLERY } from '@/lib/utils/emojiDictionary';
+import { uploadFileToStorage } from '@/lib/supabase/storage';
 import { 
   getCategoriesByCafe, 
   createCategoryForCafe, 
   updateCategoryForCafe,
+  softDeleteCategoryForCafe,
   CategoryAdminSelect,
   UpdateCategoryInput 
 } from '@/lib/db/services/categoryService';
@@ -92,12 +95,21 @@ function AdminMenuContent() {
     icon: '',
   });
 
+  // Auto-assign emoji based on product name
+  useEffect(() => {
+    if (productForm.name && !productForm.icon) {
+      const autoEmoji = getEmojiByProductName(productForm.name);
+      setProductForm(prev => ({ ...prev, icon: autoEmoji }));
+    }
+  }, [productForm.name]);
+
   const [bulkText, setBulkText] = useState('');
   const [parsedProducts, setParsedProducts] = useState<Array<{ name: string; price: number; description: string; category: string }>>([]);
   const [ocrImage, setOcrImage] = useState<string | null>(null);
   const [ocrResults, setOcrResults] = useState<Array<{ name: string; price: number; description: string; category: string }>>([]);
   const [selectedDefaultImage, setSelectedDefaultImage] = useState<string | null>(null);
   const [uploadedFile, setUploadedFile] = useState<File | null>(null);
+  const [isUploading, setIsUploading] = useState(false);
   const [campaigns, setCampaigns] = useState<any[]>([]);
   const [campaignDialogOpen, setCampaignDialogOpen] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<any>(null);
@@ -362,6 +374,20 @@ function AdminMenuContent() {
       is_active: category.is_active ?? true,
     });
     setCategoryDialogOpen(true);
+  };
+
+  const handleDeleteCategory = async (categoryId: string) => {
+    if (!confirm('Bu kategoriyi silmek istediğinizden emin misiniz?')) return;
+    
+    // Optimistic UI: Remove from local state immediately
+    setCategories(categories.filter(c => c.id !== categoryId));
+    
+    const result = await softDeleteCategoryForCafe(cafeId || '', categoryId);
+    if (!result.ok) {
+      // Revert if deletion failed
+      alert('Kategori silinemedi: ' + result.error.message);
+      fetchData(); // Refresh to restore state
+    }
   };
 
   const editProduct = (product: ProductAdminSelect) => {
@@ -1009,9 +1035,14 @@ function AdminMenuContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Button variant="ghost" size="sm" onClick={() => editCategory(category)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
-                            Düzenle
-                          </Button>
+                          <div className="flex items-center gap-2">
+                            <Button variant="ghost" size="sm" onClick={() => editCategory(category)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
+                              Düzenle
+                            </Button>
+                            <Button variant="ghost" size="sm" onClick={() => handleDeleteCategory(category.id)} className="bg-red-50 text-red-600 hover:bg-red-100 border-red-200">
+                              Sil
+                            </Button>
+                          </div>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -1182,14 +1213,15 @@ function AdminMenuContent() {
                   </div>
                 </div>
                 <div>
-                  <Label htmlFor="image_url">Görsel URL</Label>
+                  <Label htmlFor="icon">Emoji İkon</Label>
                   <div className="flex gap-2">
                     <Input
-                      id="image_url"
-                      value={productForm.image_url}
-                      onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
-                      placeholder="https://example.com/image.jpg"
-                      className="flex-1"
+                      id="icon"
+                      value={productForm.icon}
+                      onChange={(e) => setProductForm({ ...productForm, icon: e.target.value })}
+                      placeholder="🍔"
+                      maxLength={2}
+                      className="text-center text-2xl flex-1"
                     />
                     <Button
                       type="button"
@@ -1197,36 +1229,69 @@ function AdminMenuContent() {
                       onClick={() => setSelectedDefaultImage(null)}
                       className="whitespace-nowrap"
                     >
-                      Hazır Görseller
+                      Hazır İkonlar
                     </Button>
                   </div>
                   {selectedDefaultImage === null && (
-                    <div className="grid grid-cols-4 gap-2 mt-2">
-                      {DEFAULT_IMAGES.map((img) => (
+                    <div className="grid grid-cols-8 gap-2 mt-2 max-h-40 overflow-y-auto">
+                      {EMOJI_GALLERY.map((item) => (
                         <button
-                          key={img.name}
+                          key={item.emoji}
                           type="button"
                           onClick={() => {
-                            setProductForm({ ...productForm, image_url: img.url, icon: img.emoji });
-                            setSelectedDefaultImage(img.url);
+                            setProductForm({ ...productForm, icon: item.emoji });
+                            setSelectedDefaultImage(item.emoji);
                           }}
-                          className="aspect-video rounded-lg overflow-hidden border-2 border-transparent hover:border-primary transition-all"
+                          className="w-10 h-10 rounded-lg border-2 border-transparent hover:border-primary transition-all flex items-center justify-center text-2xl bg-stone-100 hover:bg-stone-200"
+                          title={item.name}
                         >
-                          <img src={img.url} alt={img.name} className="w-full h-full object-cover" />
+                          {item.emoji}
                         </button>
                       ))}
                     </div>
                   )}
                 </div>
                 <div>
-                  <Label htmlFor="icon">Emoji İkon</Label>
+                  <Label htmlFor="image_upload">Görsel Yükle</Label>
+                  <div className="flex gap-2">
+                    <Input
+                      id="image_upload"
+                      type="file"
+                      accept="image/*"
+                      onChange={async (e) => {
+                        const file = e.target.files?.[0];
+                        if (!file) return;
+                        
+                        setUploadedFile(file);
+                        setIsUploading(true);
+                        
+                        const result = await uploadFileToStorage(file);
+                        setIsUploading(false);
+                        
+                        if (result.ok && result.url) {
+                          setProductForm({ ...productForm, image_url: result.url });
+                        } else {
+                          alert('Görsel yüklenemedi: ' + result.error);
+                        }
+                      }}
+                      disabled={isUploading}
+                      className="flex-1"
+                    />
+                    {isUploading && (
+                      <div className="flex items-center gap-2 text-sm text-muted-foreground">
+                        <div className="animate-spin rounded-full h-4 w-4 border-b-2 border-primary"></div>
+                        Yükleniyor...
+                      </div>
+                    )}
+                  </div>
+                </div>
+                <div>
+                  <Label htmlFor="image_url">Görsel URL</Label>
                   <Input
-                    id="icon"
-                    value={productForm.icon}
-                    onChange={(e) => setProductForm({ ...productForm, icon: e.target.value })}
-                    placeholder="🍔"
-                    maxLength={2}
-                    className="text-center text-2xl"
+                    id="image_url"
+                    value={productForm.image_url}
+                    onChange={(e) => setProductForm({ ...productForm, image_url: e.target.value })}
+                    placeholder="https://example.com/image.jpg"
                   />
                 </div>
                 <div className="grid grid-cols-2 gap-4">

@@ -37,8 +37,11 @@ function BarContent() {
       const ordersResult = await getOrdersByCafe(cafeId, true);
       
       if (ordersResult.ok) {
-        // Filter orders for bar items only
+        // Filter orders for bar items only and exclude cancelled/completed orders
         const barOrders = ordersResult.data.filter(order => {
+          // Exclude cancelled and completed orders from active view
+          if (order.status === 'cancelled' || order.status === 'completed') return false;
+          
           if (!order.items) return false;
           return order.items.some((item: any) => {
             // Check if product belongs to bar department
@@ -95,6 +98,9 @@ function BarContent() {
             const ordersResult = await getOrdersByCafe(cafeId);
             if (ordersResult.ok) {
               const barOrders = ordersResult.data.filter(order => {
+                // Exclude cancelled and completed orders from active view
+                if (order.status === 'cancelled' || order.status === 'completed') return false;
+                
                 if (!order.items) return false;
                 return order.items.some((item: any) => {
                   return item.product_department === 'bar';

@@ -198,13 +198,29 @@ function SuperAdminContent() {
                       {new Date(cafe.created_at).toLocaleDateString('tr-TR')}
                     </TableCell>
                     <TableCell>
-                      <div className="flex gap-2">
+                      <div className="flex gap-2 flex-wrap">
                         <Button
                           size="sm"
                           variant={cafe.is_active ? 'destructive' : 'default'}
                           onClick={() => handleToggleStatus(cafe.id, cafe.is_active)}
                         >
                           {cafe.is_active ? 'Pasif Yap' : 'Aktif Yap'}
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => router.push(`/admin/settings?cafe_id=${cafe.id}`)}
+                          className="gap-1"
+                        >
+                          ⚙️ Ayarlar
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="outline"
+                          onClick={() => router.push(`/admin/menu?cafe_id=${cafe.id}`)}
+                          className="gap-1"
+                        >
+                          📋 Menü
                         </Button>
                         <Button
                           size="sm"

@@ -15,9 +15,10 @@ interface SidebarProps {
   isLoggedIn?: boolean
   cafeId?: string
   enableOnlineOrders?: boolean
+  theme?: 'orange' | 'dark' | 'green' | 'blue'
 }
 
-export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumber = "Masa 4", isLoggedIn = false, cafeId, enableOnlineOrders = true }: SidebarProps) {
+export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumber = "Masa 4", isLoggedIn = false, cafeId, enableOnlineOrders = true, theme = 'orange' }: SidebarProps) {
   const pathname = usePathname()
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)

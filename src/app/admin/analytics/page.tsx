@@ -9,6 +9,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Badge } from '@/components/ui/badge';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { createClient } from '@/lib/supabase/client';
 
 export const dynamic = 'force-dynamic';
 
@@ -39,104 +40,133 @@ function AnalyticsContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    async function fetchData() {
-      if (!cafeId) {
-        setLoading(false);
-        setError("Kafe bilgisi bulunamadı");
-        return;
-      }
-
-      setLoading(true);
-      
-      try {
-        const [productsResult, ordersResult, revenueResult] = await Promise.all([
-          getProductsByCafeForAdmin(cafeId),
-          getOrdersByCafe(cafeId),
-          getMonthlyRevenueByCafe(cafeId, 12),
-        ]);
-        
-        if (!productsResult.ok) {
-          throw new Error(productsResult.error.message);
-        }
-        
-        if (!ordersResult.ok) {
-          throw new Error(ordersResult.error.message);
-        }
-
-        if (revenueResult.ok) {
-          setMonthlyRevenue(revenueResult.data);
-        }
-
-        const products = productsResult.data;
-        const orders = ordersResult.data.filter(order => 
-          order.status === 'completed' || order.status === 'cancelled'
-        );
-
-        // Calculate product sales
-        const productSalesMap = new Map<string, ProductSales>();
-        
-        products.forEach(product => {
-          productSalesMap.set(product.id, {
-            productId: product.id,
-            productName: product.name,
-            totalQuantity: 0,
-            totalAmount: 0,
-            department: (product as any).department || 'kitchen',
-            stockQuantity: (product as any).stock_quantity || 0,
-            minStockThreshold: (product as any).min_stock_threshold || 10,
-            icon: (product as any).icon || '🍽️',
-          });
-        });
-
-        orders.forEach(order => {
-          if (order.items) {
-            order.items.forEach((item: any) => {
-              const existing = productSalesMap.get(item.product_id);
-              if (existing) {
-                existing.totalQuantity += item.quantity;
-                existing.totalAmount += item.total_price;
-              }
-            });
-          }
-        });
-
-        const allSales = Array.from(productSalesMap.values());
-
-        // Sort by quantity
-        const sortedByQuantity = [...allSales].sort((a, b) => b.totalQuantity - a.totalQuantity);
-        
-        // Top 10 selling
-        const topSelling = sortedByQuantity.slice(0, 10);
-        
-        // Bottom 10 selling (with at least 1 sale)
-        const leastSelling = sortedByQuantity
-          .filter(p => p.totalQuantity > 0)
-          .reverse()
-          .slice(0, 10);
-        
-        // Low stock
-        const lowStock = allSales.filter(p => p.stockQuantity <= p.minStockThreshold);
-        
-        // Recommendations (high selling but low stock)
-        const recommendations = allSales.filter(p => 
-          p.totalQuantity > 0 && p.stockQuantity <= p.minStockThreshold * 2
-        ).sort((a, b) => b.totalQuantity - a.totalQuantity).slice(0, 10);
-
-        setAnalytics({
-          topSelling,
-          leastSelling,
-          lowStock,
-          recommendations,
-        });
-      } catch (err) {
-        setError(err instanceof Error ? err.message : 'Bir hata oluştu');
-      }
-      
+  const fetchData = async () => {
+    if (!cafeId) {
       setLoading(false);
+      setError("Kafe bilgisi bulunamadı");
+      return;
     }
 
+    setLoading(true);
+      
+    try {
+      const [productsResult, ordersResult, revenueResult] = await Promise.all([
+        getProductsByCafeForAdmin(cafeId),
+        getOrdersByCafe(cafeId),
+        getMonthlyRevenueByCafe(cafeId, 12),
+      ]);
+      
+      if (!productsResult.ok) {
+        throw new Error(productsResult.error.message);
+      }
+      
+      if (!ordersResult.ok) {
+        throw new Error(ordersResult.error.message);
+      }
+
+      if (revenueResult.ok) {
+        setMonthlyRevenue(revenueResult.data);
+      }
+
+      const products = productsResult.data;
+      const orders = ordersResult.data.filter(order => 
+        order.status === 'completed' || order.status === 'cancelled'
+      );
+
+      // Calculate product sales
+      const productSalesMap = new Map<string, ProductSales>();
+      
+      products.forEach(product => {
+        productSalesMap.set(product.id, {
+          productId: product.id,
+          productName: product.name,
+          totalQuantity: 0,
+          totalAmount: 0,
+          department: (product as any).department || 'kitchen',
+          stockQuantity: (product as any).stock_quantity || 0,
+          minStockThreshold: (product as any).min_stock_threshold || 10,
+          icon: (product as any).icon || '🍽️',
+        });
+      });
+
+      orders.forEach(order => {
+        if (order.items) {
+          order.items.forEach((item: any) => {
+            const existing = productSalesMap.get(item.product_id);
+            if (existing) {
+              existing.totalQuantity += item.quantity;
+              existing.totalAmount += item.total_price;
+            }
+          });
+        }
+      });
+
+      const allSales = Array.from(productSalesMap.values());
+
+      // Sort by quantity
+      const sortedByQuantity = [...allSales].sort((a, b) => b.totalQuantity - a.totalQuantity);
+      
+      // Top 10 selling
+      const topSelling = sortedByQuantity.slice(0, 10);
+      
+      // Bottom 10 selling (with at least 1 sale)
+      const leastSelling = sortedByQuantity
+        .filter(p => p.totalQuantity > 0)
+        .reverse()
+        .slice(0, 10);
+      
+      // Low stock
+      const lowStock = allSales.filter(p => p.stockQuantity <= p.minStockThreshold);
+      
+      // Recommendations (high selling but low stock)
+      const recommendations = allSales.filter(p => 
+        p.totalQuantity > 0 && p.stockQuantity <= p.minStockThreshold * 2
+      ).sort((a, b) => b.totalQuantity - a.totalQuantity).slice(0, 10);
+
+      setAnalytics({
+        topSelling,
+        leastSelling,
+        lowStock,
+        recommendations,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Bir hata oluştu');
+    }
+    
+    setLoading(false);
+  };
+
+  useEffect(() => {
     fetchData();
+  }, [cafeId]);
+
+  // Setup realtime subscription for stock updates
+  useEffect(() => {
+    if (cafeId) {
+      const supabase = createClient();
+      
+      const productsChannel = supabase
+        .channel('products-analytics')
+        .on(
+          'postgres_changes',
+          {
+            event: 'UPDATE',
+            schema: 'public',
+            table: 'products',
+            filter: `cafe_id=eq.${cafeId}`,
+          },
+          (payload) => {
+            console.log('Product stock change detected:', payload);
+            // Refresh analytics data when stock changes
+            fetchData();
+          }
+        )
+        .subscribe();
+
+      return () => {
+        productsChannel.unsubscribe();
+      };
+    }
   }, [cafeId]);
 
   if (loading) {
@@ -166,20 +196,19 @@ function AnalyticsContent() {
   }
 
   return (
-    <>
-      <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
-        <div className="mb-8">
-          <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
-          <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
-        </div>
+    <div className="container mx-auto px-4 py-8" style={{ overflowX: 'hidden' }}>
+      <div className="mb-8">
+        <h1 className="text-3xl font-bold">📊 Analitik Raporlama</h1>
+        <p className="text-muted-foreground">Satış verileri, stok durumu ve öneriler</p>
+      </div>
 
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+      {/* 2 Sütunlu Grid Başlangıcı */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+        
         {/* En Çok Satan Ürünler */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              🔥 En Çok Satan Ürünler
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2">🔥 En Çok Satan Ürünler</CardTitle>
             <CardDescription>Toplam satış adetine göre sıralama</CardDescription>
           </CardHeader>
           <CardContent>
@@ -202,9 +231,7 @@ function AnalyticsContent() {
                       </div>
                     </TableCell>
                     <TableCell>{product.totalQuantity}</TableCell>
-                    <TableCell className="text-green-600 font-semibold">
-                      {product.totalAmount.toFixed(2)} ₺
-                    </TableCell>
+                    <TableCell className="text-green-600 font-semibold">{product.totalAmount.toFixed(2)} ₺</TableCell>
                     <TableCell>
                       <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
                         {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
@@ -220,9 +247,7 @@ function AnalyticsContent() {
         {/* En Az Satan Ürünler */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              📉 En Az Satan Ürünler
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2">📉 En Az Satan Ürünler</CardTitle>
             <CardDescription>Satış performansı düşük ürünler</CardDescription>
           </CardHeader>
           <CardContent>
@@ -236,20 +261,16 @@ function AnalyticsContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {analytics?.leastSelling.length === 0 ? (
+                {!analytics?.leastSelling || analytics.leastSelling.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                      Veri bulunamadı
-                    </TableCell>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">Veri bulunmadı</TableCell>
                   </TableRow>
                 ) : (
-                  analytics?.leastSelling.map((product, index) => (
+                  analytics.leastSelling.map((product) => (
                     <TableRow key={product.productId}>
                       <TableCell className="font-medium">{product.productName}</TableCell>
                       <TableCell>{product.totalQuantity}</TableCell>
-                      <TableCell className="text-muted-foreground">
-                        {product.totalAmount.toFixed(2)} ₺
-                      </TableCell>
+                      <TableCell className="text-muted-foreground">{product.totalAmount.toFixed(2)} ₺</TableCell>
                       <TableCell>
                         <Badge variant={product.department === 'kitchen' ? 'default' : 'secondary'}>
                           {product.department === 'kitchen' ? '🍳 Mutfak' : '🍺 Bar'}
@@ -266,9 +287,7 @@ function AnalyticsContent() {
         {/* Anlık Stok & Ürün Takip Paneli */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              📦 Anlık Stok & Ürün Takip Paneli
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2">📦 Anlık Stok & Ürün Takip Paneli</CardTitle>
             <CardDescription>Stok durumu ve ürün bilgileri</CardDescription>
           </CardHeader>
           <CardContent>
@@ -283,11 +302,9 @@ function AnalyticsContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {analytics?.lowStock.length === 0 && analytics?.recommendations.length === 0 ? (
+                {(!analytics?.lowStock || analytics.lowStock.length === 0) && (!analytics?.recommendations || analytics.recommendations.length === 0) ? (
                   <TableRow>
-                    <TableCell colSpan={5} className="text-center text-muted-foreground">
-                      Stok seviyesi normal
-                    </TableCell>
+                    <TableCell colSpan={5} className="text-center text-muted-foreground">Stok seviyesi normal</TableCell>
                   </TableRow>
                 ) : (
                   <>
@@ -321,9 +338,7 @@ function AnalyticsContent() {
                           </Badge>
                         </TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="bg-blue-50">
-                            Öneri
-                          </Badge>
+                          <Badge variant="outline" className="bg-blue-50">Öneri</Badge>
                         </TableCell>
                       </TableRow>
                     ))}
@@ -334,12 +349,10 @@ function AnalyticsContent() {
           </CardContent>
         </Card>
 
-        {/* Düşük Stok */}
+        {/* Düşük Stok (Detaylı) */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              ⚠️ Düşük Stok (Detaylı)
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2">⚠️ Düşük Stok (Detaylı)</CardTitle>
             <CardDescription>Stok seviyesi kritik olan ürünler</CardDescription>
           </CardHeader>
           <CardContent>
@@ -353,14 +366,12 @@ function AnalyticsContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {analytics?.lowStock.length === 0 ? (
+                {!analytics?.lowStock || analytics.lowStock.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                      Stok seviyesi normal
-                    </TableCell>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">Stok seviyesi normal</TableCell>
                   </TableRow>
                 ) : (
-                  analytics?.lowStock.map((product) => (
+                  analytics.lowStock.map((product) => (
                     <TableRow key={product.productId}>
                       <TableCell className="font-medium">{product.productName}</TableCell>
                       <TableCell className={product.stockQuantity === 0 ? 'text-red-600 font-bold' : 'text-orange-600'}>
@@ -383,9 +394,7 @@ function AnalyticsContent() {
         {/* Öneriler */}
         <Card>
           <CardHeader>
-            <CardTitle className="flex items-center gap-2">
-              💡 Stok Önerileri
-            </CardTitle>
+            <CardTitle className="flex items-center gap-2">💡 Stok Önerileri</CardTitle>
             <CardDescription>Yeniden sipariş için önerilen ürünler</CardDescription>
           </CardHeader>
           <CardContent>
@@ -399,14 +408,12 @@ function AnalyticsContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {analytics?.recommendations.length === 0 ? (
+                {!analytics?.recommendations || analytics.recommendations.length === 0 ? (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground">
-                      Öneri bulunmuyor
-                    </TableCell>
+                    <TableCell colSpan={4} className="text-center text-muted-foreground">Öneri bulunmuyor</TableCell>
                   </TableRow>
                 ) : (
-                  analytics?.recommendations.map((product) => {
+                  analytics.recommendations.map((product) => {
                     const suggestedOrder = Math.max(product.totalQuantity * 2, product.minStockThreshold * 3);
                     return (
                       <TableRow key={product.productId}>
@@ -414,9 +421,7 @@ function AnalyticsContent() {
                         <TableCell>{product.totalQuantity}</TableCell>
                         <TableCell className="text-orange-600">{product.stockQuantity}</TableCell>
                         <TableCell>
-                          <Badge variant="outline" className="bg-blue-50">
-                            {suggestedOrder} adet sipariş et
-                          </Badge>
+                          <Badge variant="outline" className="bg-blue-50">{suggestedOrder} adet sipariş et</Badge>
                         </TableCell>
                       </TableRow>
                     );
@@ -426,21 +431,19 @@ function AnalyticsContent() {
             </Table>
           </CardContent>
         </Card>
-      </div>
 
-      {/* Monthly Revenue */}
-      <Card>
+      </div> 
+      {/* 2 Sütunlu Grid Sonu */}
+
+      {/* Aylık Ciro Raporlaması - Tam Genişlik (Grid Dışında) */}
+      <Card className="w-full">
         <CardHeader>
-          <CardTitle className="flex items-center gap-2">
-            💰 Aylık Ciro Raporlaması
-          </CardTitle>
+          <CardTitle className="flex items-center gap-2">💰 Aylık Ciro Raporlaması</CardTitle>
           <CardDescription>Son 12 ayın ciro ve sipariş istatistikleri</CardDescription>
         </CardHeader>
         <CardContent>
-          {monthlyRevenue.length === 0 ? (
-            <div className="text-center py-8 text-muted-foreground">
-              Henüz ciro verisi yok
-            </div>
+          {!monthlyRevenue || monthlyRevenue.length === 0 ? (
+            <div className="text-center py-8 text-muted-foreground">Henüz ciro verisi yok</div>
           ) : (
             <Table>
               <TableHeader>
@@ -470,7 +473,6 @@ function AnalyticsContent() {
         </CardContent>
       </Card>
     </div>
-    </>
   );
 }
 
