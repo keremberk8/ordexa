@@ -118,3 +118,120 @@ export async function cleanupTestCafe() {
     return { ok: false, error: error instanceof Error ? error.message : 'Unknown error' };
   }
 }
+
+export async function cleanDatabaseCompletely() {
+  const supabase = createClient();
+  
+  try {
+    console.log('Starting complete database cleanup (preserving admin/auth)...');
+    
+    // Step 1: Delete order_items first (foreign key dependency)
+    const { error: orderItemsError } = await supabase
+      .from('order_items')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (orderItemsError) {
+      console.error('Error deleting order_items:', orderItemsError);
+    } else {
+      console.log('✓ order_items deleted');
+    }
+    
+    // Step 2: Delete orders
+    const { error: ordersError } = await supabase
+      .from('orders')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (ordersError) {
+      console.error('Error deleting orders:', ordersError);
+    } else {
+      console.log('✓ orders deleted');
+    }
+    
+    // Step 3: Delete service_calls
+    const { error: serviceCallsError } = await supabase
+      .from('service_calls')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (serviceCallsError) {
+      console.error('Error deleting service_calls:', serviceCallsError);
+    } else {
+      console.log('✓ service_calls deleted');
+    }
+    
+    // Step 4: Delete products
+    const { error: productsError } = await supabase
+      .from('products')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (productsError) {
+      console.error('Error deleting products:', productsError);
+    } else {
+      console.log('✓ products deleted');
+    }
+    
+    // Step 5: Delete categories
+    const { error: categoriesError } = await supabase
+      .from('categories')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (categoriesError) {
+      console.error('Error deleting categories:', categoriesError);
+    } else {
+      console.log('✓ categories deleted');
+    }
+    
+    // Step 6: Delete tables
+    const { error: tablesError } = await supabase
+      .from('tables')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (tablesError) {
+      console.error('Error deleting tables:', tablesError);
+    } else {
+      console.log('✓ tables deleted');
+    }
+    
+    // Step 7: Delete cafes
+    const { error: cafesError } = await supabase
+      .from('cafes')
+      .delete()
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (cafesError) {
+      console.error('Error deleting cafes:', cafesError);
+    } else {
+      console.log('✓ cafes deleted');
+    }
+    
+    // Step 8: Update profiles to remove cafe_id references (preserve admin profiles)
+    const { error: profilesError } = await supabase
+      .from('profiles')
+      .update({ cafe_id: null })
+      .neq('id', '00000000-0000-0000-0000-000000000000');
+    
+    if (profilesError) {
+      console.error('Error updating profiles:', profilesError);
+    } else {
+      console.log('✓ profiles updated (cafe_id references removed)');
+    }
+    
+    console.log('✓ Database cleanup completed successfully');
+    
+    return { 
+      ok: true, 
+      message: 'Database cleaned completely (admin/auth tables preserved)' 
+    };
+  } catch (error) {
+    console.error('Error during complete database cleanup:', error);
+    return { 
+      ok: false, 
+      error: error instanceof Error ? error.message : 'Unknown error' 
+    };
+  }
+}

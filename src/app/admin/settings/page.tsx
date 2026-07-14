@@ -24,6 +24,7 @@ function SettingsContent() {
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [saveStatus, setSaveStatus] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
   const [error, setError] = useState<string | null>(null);
   
   const [settings, setSettings] = useState({
@@ -58,6 +59,100 @@ function SettingsContent() {
       sunday: { open: '10:00', close: '21:00', isClosed: false },
     },
   });
+
+  // Autosave with debounce
+  useEffect(() => {
+    const timeoutId = setTimeout(async () => {
+      if (!cafeId || loading) return;
+      
+      setSaveStatus('saving');
+      
+      try {
+        const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+        if (!uuidRegex.test(cafeId)) {
+          console.error('Invalid cafeId format for update:', cafeId);
+          setSaveStatus('error');
+          return;
+        }
+
+        const cafeSettings = {
+          name: settings.name,
+          description: settings.description,
+          address: settings.address,
+          phone: settings.phone,
+          email: settings.email,
+          tax_rate: settings.taxRate,
+          show_tax: settings.showTax,
+          currency: settings.currency,
+          settings: {
+            enableOnlineOrders: settings.enableOnlineOrders,
+            enableBillRequest: settings.enableBillRequest,
+            bill_request_type: settings.enableBillRequestType,
+            enableRatings: settings.isFeedbackActive,
+            show_product_images: settings.showProductImages,
+            theme: settings.theme,
+            is_waiter_call_active: settings.enableWaiterCall,
+            is_ordering_active: settings.isOrderingActive,
+            is_feedback_active: settings.isFeedbackActive,
+            working_hours: {
+              monday: {
+                open: settings.workingHours.monday.open,
+                close: settings.workingHours.monday.close,
+                is_closed: settings.workingHours.monday.isClosed
+              },
+              tuesday: {
+                open: settings.workingHours.tuesday.open,
+                close: settings.workingHours.tuesday.close,
+                is_closed: settings.workingHours.tuesday.isClosed
+              },
+              wednesday: {
+                open: settings.workingHours.wednesday.open,
+                close: settings.workingHours.wednesday.close,
+                is_closed: settings.workingHours.wednesday.isClosed
+              },
+              thursday: {
+                open: settings.workingHours.thursday.open,
+                close: settings.workingHours.thursday.close,
+                is_closed: settings.workingHours.thursday.isClosed
+              },
+              friday: {
+                open: settings.workingHours.friday.open,
+                close: settings.workingHours.friday.close,
+                is_closed: settings.workingHours.friday.isClosed
+              },
+              saturday: {
+                open: settings.workingHours.saturday.open,
+                close: settings.workingHours.saturday.close,
+                is_closed: settings.workingHours.saturday.isClosed
+              },
+              sunday: {
+                open: settings.workingHours.sunday.open,
+                close: settings.workingHours.sunday.close,
+                is_closed: settings.workingHours.sunday.isClosed
+              }
+            },
+            welcomeMessage: settings.welcomeMessage,
+          } as CafeSettings
+        } as any;
+
+        console.log('Autosaving cafe with ID:', cafeId);
+        const result = await updateCafe(cafeId, cafeSettings);
+        
+        if (result.ok) {
+          setSaveStatus('saved');
+          setTimeout(() => setSaveStatus('idle'), 2000);
+        } else {
+          console.error('Autosave failed:', result.error);
+          setSaveStatus('error');
+        }
+      } catch (err) {
+        console.error('Unexpected error in autosave:', err);
+        setSaveStatus('error');
+      }
+    }, 1500); // 1.5 second debounce
+
+    return () => clearTimeout(timeoutId);
+  }, [settings, cafeId, loading]);
 
   useEffect(() => {
     async function fetchData() {
@@ -184,103 +279,6 @@ function SettingsContent() {
     fetchData();
   }, [cafeId]);
 
-  const handleSave = async () => {
-    if (!cafeId) {
-      alert("Kafe bilgisi bulunamadı");
-      return;
-    }
-
-    setSaving(true);
-    
-    try {
-      // Validate that cafeId is a UUID (required for update)
-      const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-      if (!uuidRegex.test(cafeId)) {
-        console.error('Invalid cafeId format for update:', cafeId);
-        alert('Geçersiz kafe ID formatı. Lütfen sayfayı yenileyin.');
-        setSaving(false);
-        return;
-      }
-
-      const cafeSettings = {
-        name: settings.name,
-        description: settings.description,
-        address: settings.address,
-        phone: settings.phone,
-        email: settings.email,
-        tax_rate: settings.taxRate,
-        show_tax: settings.showTax,
-        currency: settings.currency,
-        settings: {
-          enableOnlineOrders: settings.enableOnlineOrders,
-          enableBillRequest: settings.enableBillRequest,
-          bill_request_type: settings.enableBillRequestType,
-          enableRatings: settings.isFeedbackActive,
-          show_product_images: settings.showProductImages,
-          theme: settings.theme,
-          is_waiter_call_active: settings.enableWaiterCall,
-          is_ordering_active: settings.isOrderingActive,
-          is_feedback_active: settings.isFeedbackActive,
-          working_hours: {
-            monday: {
-              open: settings.workingHours.monday.open,
-              close: settings.workingHours.monday.close,
-              is_closed: settings.workingHours.monday.isClosed
-            },
-            tuesday: {
-              open: settings.workingHours.tuesday.open,
-              close: settings.workingHours.tuesday.close,
-              is_closed: settings.workingHours.tuesday.isClosed
-            },
-            wednesday: {
-              open: settings.workingHours.wednesday.open,
-              close: settings.workingHours.wednesday.close,
-              is_closed: settings.workingHours.wednesday.isClosed
-            },
-            thursday: {
-              open: settings.workingHours.thursday.open,
-              close: settings.workingHours.thursday.close,
-              is_closed: settings.workingHours.thursday.isClosed
-            },
-            friday: {
-              open: settings.workingHours.friday.open,
-              close: settings.workingHours.friday.close,
-              is_closed: settings.workingHours.friday.isClosed
-            },
-            saturday: {
-              open: settings.workingHours.saturday.open,
-              close: settings.workingHours.saturday.close,
-              is_closed: settings.workingHours.saturday.isClosed
-            },
-            sunday: {
-              open: settings.workingHours.sunday.open,
-              close: settings.workingHours.sunday.close,
-              is_closed: settings.workingHours.sunday.isClosed
-            }
-          },
-          welcomeMessage: settings.welcomeMessage,
-        } as CafeSettings
-      } as any;
-
-      console.log('Attempting to update cafe with ID:', cafeId);
-      const result = await updateCafe(cafeId, cafeSettings);
-      
-      if (result.ok) {
-        alert("Ayarlar kaydedildi!");
-        // Force immediate refresh to apply theme changes
-        router.refresh();
-      } else {
-        console.error('Update cafe failed:', result.error);
-        alert("Kayıt hatası: " + result.error.message);
-      }
-    } catch (err) {
-      console.error('Unexpected error in handleSave:', err);
-      alert("Kayıt hatası: " + (err instanceof Error ? err.message : 'Bilinmeyen hata'));
-    }
-    
-    setSaving(false);
-  };
-
   const handleCleanup = async () => {
     if (!cafeId) {
       alert("Kafe bilgisi bulunamadı");
@@ -341,9 +339,31 @@ function SettingsContent() {
       animate={{ opacity: 1 }}
       transition={{ duration: 0.3 }}
     >
-      <div className="mb-8">
-        <h1 className="text-3xl font-bold">⚙️ Genel Ayarlar</h1>
-        <p className="text-muted-foreground">İşletme ayarlarınızı yönetin</p>
+      <div className="mb-8 flex items-center justify-between">
+        <div>
+          <h1 className="text-3xl font-bold">⚙️ Genel Ayarlar</h1>
+          <p className="text-muted-foreground">İşletme ayarlarınızı yönetin</p>
+        </div>
+        <div className="flex items-center gap-2">
+          {saveStatus === 'saving' && (
+            <div className="flex items-center gap-2 text-sm text-muted-foreground">
+              <div className="w-4 h-4 border-2 border-primary border-t-transparent rounded-full animate-spin" />
+              <span>Kaydediliyor...</span>
+            </div>
+          )}
+          {saveStatus === 'saved' && (
+            <div className="flex items-center gap-2 text-sm text-green-600">
+              <span>✓</span>
+              <span>Kaydedildi</span>
+            </div>
+          )}
+          {saveStatus === 'error' && (
+            <div className="flex items-center gap-2 text-sm text-red-600">
+              <span>✗</span>
+              <span>Hata</span>
+            </div>
+          )}
+        </div>
       </div>
 
       <div className="space-y-6">
@@ -712,22 +732,13 @@ function SettingsContent() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.3, delay: 0.7 }}
         >
-          <div className="flex gap-4">
-            <Button
-              onClick={handleSave}
-              disabled={saving}
-              className="flex-1 bg-primary hover:bg-primary/90 text-white rounded-button"
-            >
-              {saving ? 'Kaydediliyor...' : 'Ayarları Kaydet'}
-            </Button>
-            <Button
-              onClick={handleCleanup}
-              variant="outline"
-              className="rounded-button"
-            >
-              Test Verilerini Temizle
-            </Button>
-          </div>
+          <Button
+            onClick={handleCleanup}
+            variant="outline"
+            className="rounded-button"
+          >
+            Test Verilerini Temizle
+          </Button>
         </motion.div>
       </div>
     </motion.div>

@@ -167,11 +167,13 @@ function CafeMenuContent() {
               address: '',
               phone: '',
               email: '',
-              currency: '₺',
-              tax_rate: 18,
-              show_tax: true,
+              logo_url: null,
+              cover_image_url: null,
+              currency: 'TRY',
+              tax_rate: 18.00,
               is_active: true,
               is_paid: true,
+              initial_password: '123456',
               settings: {
                 theme: 'orange',
                 enableOnlineOrders: true,
@@ -181,6 +183,7 @@ function CafeMenuContent() {
                 is_feedback_active: true,
                 show_product_images: true,
                 is_ordering_active: true,
+                show_tax: true,
                 working_hours: {
                   monday: { open: '09:00', close: '22:00', is_closed: false },
                   tuesday: { open: '09:00', close: '22:00', is_closed: false },
@@ -197,7 +200,8 @@ function CafeMenuContent() {
           
           if (createError || !newCafe) {
             console.error('Failed to create self-healing cafe:', createError);
-            setError(`Kafe "${cafeSlug}" oluşturulamadı. Lütfen yöneticiye başvurun.`);
+            console.error('Error details:', JSON.stringify(createError, null, 2));
+            setError(`Kafe "${cafeSlug}" oluşturulamadı. Hata: ${createError?.message || 'Bilinmiyor'}`);
             setLoading(false);
             return;
           }
