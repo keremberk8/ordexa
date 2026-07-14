@@ -127,46 +127,20 @@ function CafeMenuContent() {
         // Fetch cafe by slug
         const cafeResult = await getCafeBySlug(cafeSlug);
         if (!cafeResult.ok) {
-          // FALLBACK: If cafe fetch fails, create mock/default cafe object
-          console.warn('Cafe fetch failed, using fallback:', cafeResult.error.message);
-          const fallbackCafe = {
-            id: 'fallback-cafe-id',
-            name: cafeSlug.charAt(0).toUpperCase() + cafeSlug.slice(1), // Use slug as name (capitalized)
-            slug: cafeSlug,
-            description: 'Dijital Menü',
-            address: '',
-            phone: '',
-            email: '',
-            logo_url: null,
-            cover_image_url: null,
-            currency: '₺',
-            tax_rate: 18,
-            show_tax: true,
-            is_active: true,
-            settings: {
-              enableOnlineOrders: true,
-              theme: 'orange',
-              enableRatings: true,
-              showProductImages: true,
-              enableBillRequest: true,
-              enableBillRequestType: 'both',
-            }
-          };
-          setCafe(fallbackCafe);
-          setCafeId(fallbackCafe.id);
-          setCafeIsActive(true);
-          setEnableOnlineOrders(true);
+          // FALLBACK: If cafe fetch fails, try to get cafe by slug from tables to get real cafe_id
+          console.warn('Cafe fetch failed, trying alternative method:', cafeResult.error.message);
           
-          // Try to fetch table anyway
+          // Try to get cafe_id from table lookup
           const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
           if (tableResult.ok) {
-            setTable(tableResult.data);
-            setTableId(tableResult.data.id);
-          } else {
-            // Fallback table
-            setTable({ id: 'fallback-table-id', table_number: tableNumber, name: `Masa ${tableNumber}`, capacity: 4, location: 'indoor' });
-            setTableId('fallback-table-id');
+            // Table found, but cafe might not exist - this is a data inconsistency
+            setError('Kafe bulunamadı ancak masa kaydı var. Lütfen kafe yöneticisiyle iletişime geçin.');
+            setLoading(false);
+            return;
           }
+          
+          // Both cafe and table not found - show proper error
+          setError(`Kafe "${cafeSlug}" bulunamadı. Lütfen QR kodu kontrol edin veya yöneticiye başvurun.`);
           setLoading(false);
           return;
         }
@@ -179,80 +153,21 @@ function CafeMenuContent() {
         const cafeSettings = cafeResult.data.settings as any || {};
         setEnableOnlineOrders(cafeSettings.enableOnlineOrders !== false);
         setTheme(cafeSettings.theme || 'orange');
-        
-        // Fallback cafe also needs theme
-        const fallbackCafe = {
-          id: 'fallback-cafe-id',
-          name: 'Ordexa Cafe',
-          slug: cafeSlug,
-          description: 'Dijital Menü',
-          address: '',
-          phone: '',
-          email: '',
-          logo_url: null,
-          cover_image_url: null,
-          currency: '₺',
-          tax_rate: 18,
-          show_tax: true,
-          is_active: true,
-          settings: {
-            enableOnlineOrders: true,
-            theme: cafeSettings.theme || 'orange',
-            enableRatings: true,
-            showProductImages: true,
-            enableBillRequest: true,
-            enableBillRequestType: 'both',
-          }
-        };
-        setCafe(fallbackCafe);
-        setCafeId(fallbackCafe.id);
-        setCafeIsActive(true);
-        setEnableOnlineOrders(true);
-        setTheme(cafeSettings.theme || 'orange');
 
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
         if (!tableResult.ok) {
-          // Fallback table
-          setTable({ id: 'fallback-table-id', table_number: tableNumber, name: `Masa ${tableNumber}`, capacity: 4, location: 'indoor' });
-          setTableId('fallback-table-id');
-        } else {
-          setTable(tableResult.data);
-          setTableId(tableResult.data.id);
+          setError(`Masa ${tableNumber} bulunamadı. Lütfen QR kodu kontrol edin veya yöneticiye başvurun.`);
+          setLoading(false);
+          return;
         }
+        
+        setTable(tableResult.data);
+        setTableId(tableResult.data.id);
+        setLoading(false);
       } catch (err) {
-        // FALLBACK: If any error occurs, create mock objects
-        console.warn('Error fetching cafe/table, using fallback:', err);
-        const fallbackCafe = {
-          id: 'fallback-cafe-id',
-          name: 'Ordexa Cafe',
-          slug: cafeSlug,
-          description: 'Dijital Menü',
-          address: '',
-          phone: '',
-          email: '',
-          logo_url: null,
-          cover_image_url: null,
-          currency: '₺',
-          tax_rate: 18,
-          show_tax: true,
-          is_active: true,
-          settings: {
-            enableOnlineOrders: true,
-            theme: 'orange',
-            enableRatings: true,
-            showProductImages: true,
-            enableBillRequest: true,
-            enableBillRequestType: 'both',
-          }
-        };
-        setCafe(fallbackCafe);
-        setCafeId(fallbackCafe.id);
-        setCafeIsActive(true);
-        setEnableOnlineOrders(true);
-        setTable({ id: 'fallback-table-id', table_number: tableNumber, name: `Masa ${tableNumber}`, capacity: 4, location: 'indoor' });
-        setTableId('fallback-table-id');
-      } finally {
+        console.error('Error fetching cafe/table:', err);
+        setError('Bir hata oluştu. Lütfen sayfayı yenileyin.');
         setLoading(false);
       }
     }

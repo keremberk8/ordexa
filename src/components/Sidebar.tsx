@@ -33,6 +33,7 @@ export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumb
     { href: `/admin/tables?cafe_id=${cafeId}`, label: 'Masalar' },
     { href: `/admin/kitchen?cafe_id=${cafeId}`, label: 'Mutfak' },
     { href: `/admin/bar?cafe_id=${cafeId}`, label: 'Bar' },
+    { href: `/admin/waiter?cafe_id=${cafeId}`, label: 'Garson' },
     { href: `/admin/analytics?cafe_id=${cafeId}`, label: 'Analitik' },
     { href: `/admin/settings?cafe_id=${cafeId}`, label: 'Ayarlar' },
   ]

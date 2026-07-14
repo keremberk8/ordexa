@@ -420,3 +420,53 @@ export async function deleteProduct(cafeId: string, productId: string): Promise<
     return { ok: false, error: serviceError };
   }
 }
+
+export async function bulkDeleteProducts(cafeId: string, productIds: string[]): Promise<ServiceResult<void>> {
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  if (!productIds || productIds.length === 0) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Product IDs are required',
+      details: null,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { error } = await supabase
+      .from('products')
+      .delete()
+      .eq('cafe_id', cafeId)
+      .in('id', productIds);
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to bulk delete products',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}

@@ -48,6 +48,7 @@ function AnalyticsContent() {
     }
 
     setLoading(true);
+    setError(null); // Reset error state
       
     try {
       const [productsResult, ordersResult, revenueResult] = await Promise.all([
@@ -155,10 +156,11 @@ function AnalyticsContent() {
             table: 'products',
             filter: `cafe_id=eq.${cafeId}`,
           },
-          (payload) => {
+          async (payload) => {
             console.log('Product stock change detected:', payload);
-            // Refresh analytics data when stock changes
-            fetchData();
+            // Force fresh data fetch by calling fetchData directly
+            // This ensures no cache issues and gets latest data from Supabase
+            await fetchData();
           }
         )
         .subscribe();

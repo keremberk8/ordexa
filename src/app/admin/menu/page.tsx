@@ -19,6 +19,7 @@ import {
   createProduct, 
   updateProduct,
   deleteProduct,
+  bulkDeleteProducts,
   ProductAdminSelect,
   CreateProductInput,
   UpdateProductInput 
@@ -133,6 +134,8 @@ function AdminMenuContent() {
     maxDiscountAmount: 0,
     usageLimit: 0,
   });
+  const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
+  const [isDeletingBulk, setIsDeletingBulk] = useState(false);
 
   const fetchData = async () => {
     if (!cafeId) {
@@ -419,6 +422,56 @@ function AdminMenuContent() {
       alert("Fiyat güncellendi");
     } else {
       alert(result.error.message);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (!cafeId) {
+      alert("Kafe bilgisi bulunamadı");
+      return;
+    }
+
+    if (selectedProducts.size === 0) {
+      alert("Lütfen silmek için en az bir ürün seçin");
+      return;
+    }
+
+    if (!confirm(`${selectedProducts.size} ürünü silmek istediğinizden emin misiniz?`)) return;
+
+    setIsDeletingBulk(true);
+    
+    // Optimistic UI: Remove selected products from local state immediately
+    const selectedIdsArray = Array.from(selectedProducts);
+    setProducts(products.filter(p => !selectedProducts.has(p.id)));
+    setSelectedProducts(new Set());
+
+    const result = await bulkDeleteProducts(cafeId, selectedIdsArray);
+    if (!result.ok) {
+      // Revert if deletion failed
+      alert('Ürünler silinemedi: ' + result.error.message);
+      fetchData(); // Refresh to restore state
+    } else {
+      alert('Ürünler başarıyla silindi');
+    }
+
+    setIsDeletingBulk(false);
+  };
+
+  const toggleProductSelection = (productId: string) => {
+    const newSelected = new Set(selectedProducts);
+    if (newSelected.has(productId)) {
+      newSelected.delete(productId);
+    } else {
+      newSelected.add(productId);
+    }
+    setSelectedProducts(newSelected);
+  };
+
+  const toggleAllProducts = () => {
+    if (selectedProducts.size === products.length) {
+      setSelectedProducts(new Set());
+    } else {
+      setSelectedProducts(new Set(products.map(p => p.id)));
     }
   };
 
@@ -1054,7 +1107,19 @@ function AdminMenuContent() {
         </div>
       ) : activeTab === 'products' ? (
         <div className="space-y-6">
-          <div className="flex justify-end gap-2" style={{ marginBottom: '16px' }}>
+          <div className="flex justify-between items-center gap-2" style={{ marginBottom: '16px' }}>
+            <div className="flex items-center gap-2">
+              {selectedProducts.size > 0 && (
+                <Button 
+                  variant="destructive" 
+                  onClick={handleBulkDelete}
+                  disabled={isDeletingBulk}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {isDeletingBulk ? 'Siliniyor...' : `Seçilenleri Sil (${selectedProducts.size})`}
+                </Button>
+              )}
+            </div>
             {cafeId ? <MenuImporter cafeId={cafeId} onImportComplete={() => {
               // Refresh products after import
               fetchData();
@@ -1063,8 +1128,23 @@ function AdminMenuContent() {
 
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
             <CardHeader style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '16px' }}>
-              <CardTitle style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Ürünler</CardTitle>
-              <CardDescription style={{ color: '#64748b' }}>Toplam {products.length} ürün</CardDescription>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Ürünler</CardTitle>
+                  <CardDescription style={{ color: '#64748b' }}>Toplam {products.length} ürün</CardDescription>
+                </div>
+                {products.length > 0 && (
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={selectedProducts.size === products.length && products.length > 0}
+                      onChange={toggleAllProducts}
+                      className="w-4 h-4 rounded border-gray-300"
+                    />
+                    <span className="text-sm text-gray-600">Tümünü Seç</span>
+                  </label>
+                )}
+              </div>
             </CardHeader>
             <CardContent style={{ padding: '24px' }}>
               {products.length === 0 ? (
@@ -1076,10 +1156,16 @@ function AdminMenuContent() {
               ) : (
                 <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
                   {products.map((product) => (
-                    <Card key={product.id} style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: '1px solid #e5e7eb' }}>
+                    <Card key={product.id} style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)', border: selectedProducts.has(product.id) ? '2px solid #3b82f6' : '1px solid #e5e7eb' }}>
                       <CardContent style={{ padding: '20px' }}>
                         <div className="flex items-start justify-between mb-3">
                           <div className="flex items-center gap-3">
+                            <input
+                              type="checkbox"
+                              checked={selectedProducts.has(product.id)}
+                              onChange={() => toggleProductSelection(product.id)}
+                              className="w-4 h-4 rounded border-gray-300 cursor-pointer"
+                            />
                             <div className="text-3xl">{(product.icon as string) || '🍽️'}</div>
                             <div>
                               <h3 className="font-semibold text-lg" style={{ color: '#1e293b' }}>{product.name}</h3>

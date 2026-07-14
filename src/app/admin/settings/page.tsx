@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useEffect, useState, Suspense } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { getCafeById } from '@/lib/db/services/cafeService';
+import { useSearchParams, useRouter } from 'next/navigation';
+import { getCafeById, updateCafe } from '@/lib/db/services/cafeService';
 import { cleanupAllTestData } from './cleanup';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
@@ -17,6 +17,7 @@ export const dynamic = 'force-dynamic';
 
 function SettingsContent() {
   const searchParams = useSearchParams();
+  const router = useRouter();
   const cafeId = searchParams.get('cafe_id');
   
   const [loading, setLoading] = useState(true);
@@ -77,6 +78,7 @@ function SettingsContent() {
         if (finalCafeId) {
           const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
           if (finalCafe) {
+            const cafeSettings = finalCafe.settings as any || {};
             setSettings({
               name: finalCafe.name || '',
               description: finalCafe.description || '',
@@ -87,14 +89,14 @@ function SettingsContent() {
               showTax: finalCafe.show_tax !== false,
               currency: finalCafe.currency || '₺',
               closingTime: '23:00',
-              enableWaiterCall: true,
-              enableOnlineOrders: true,
-              enableBillRequest: true,
-              enableBillRequestType: 'both',
-              enableRatings: true,
-              showProductImages: true,
-              theme: 'orange',
-              welcomeMessage: '',
+              enableWaiterCall: cafeSettings.enableWaiterCall !== false,
+              enableOnlineOrders: cafeSettings.enableOnlineOrders !== false,
+              enableBillRequest: cafeSettings.enableBillRequest !== false,
+              enableBillRequestType: cafeSettings.enableBillRequestType || 'both',
+              enableRatings: cafeSettings.enableRatings !== false,
+              showProductImages: cafeSettings.showProductImages !== false,
+              theme: cafeSettings.theme || 'orange',
+              welcomeMessage: cafeSettings.welcomeMessage || '',
               cafeTitle: finalCafe.name || '',
               cafeSubtitle: finalCafe.description || '',
             });
@@ -122,10 +124,35 @@ function SettingsContent() {
     setSaving(true);
     
     try {
-      // TODO: Implement updateCafe function in cafeService
-      // For now, save to localStorage as fallback
-      localStorage.setItem(`cafe_settings_${cafeId}`, JSON.stringify(settings));
-      alert("Ayarlar kaydedildi!");
+      const cafeSettings = {
+        name: settings.name,
+        description: settings.description,
+        address: settings.address,
+        phone: settings.phone,
+        email: settings.email,
+        tax_rate: settings.taxRate,
+        show_tax: settings.showTax,
+        currency: settings.currency,
+        settings: {
+          enableOnlineOrders: settings.enableOnlineOrders,
+          enableBillRequest: settings.enableBillRequest,
+          enableBillRequestType: settings.enableBillRequestType,
+          enableRatings: settings.enableRatings,
+          showProductImages: settings.showProductImages,
+          theme: settings.theme,
+          enableWaiterCall: settings.enableWaiterCall,
+        }
+      };
+
+      const result = await updateCafe(cafeId, cafeSettings);
+      
+      if (result.ok) {
+        alert("Ayarlar kaydedildi!");
+        // Force immediate refresh to apply theme changes
+        router.refresh();
+      } else {
+        alert("Kayıt hatası: " + result.error.message);
+      }
     } catch (err) {
       alert("Kayıt hatası: " + (err instanceof Error ? err.message : 'Bilinmeyen hata'));
     }

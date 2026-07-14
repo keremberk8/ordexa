@@ -114,6 +114,67 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
 }
 
 /**
+ * Update cafe by ID
+ * @param cafeId - The UUID of the cafe
+ * @param updates - The fields to update
+ * @returns ServiceResult with updated cafe or error
+ */
+export async function updateCafe(cafeId: string, updates: {
+  name?: string;
+  description?: string | null;
+  address?: string | null;
+  phone?: string | null;
+  email?: string | null;
+  logo_url?: string | null;
+  cover_image_url?: string | null;
+  currency?: string;
+  tax_rate?: number;
+  show_tax?: boolean;
+  is_active?: boolean;
+  settings?: any;
+}): Promise<ServiceResult<CafePublicSelect>> {
+  const validationResult = CafeIdSchema.safeParse(cafeId);
+  
+  if (!validationResult.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: validationResult.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    const { data, error } = await supabase
+      .from('cafes')
+      .update(updates)
+      .eq('id', cafeId)
+      .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+      .single();
+
+    if (error) {
+      const serviceError: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to update cafe',
+        details: error.message,
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    return { ok: true, data: data as CafePublicSelect };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'UNKNOWN_ERROR',
+      message: 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
  * Get table by cafe slug and table number
  * @param cafeSlug - The slug of the cafe
  * @param tableNumber - The table number
