@@ -15,7 +15,7 @@ interface SidebarProps {
   isLoggedIn?: boolean
   cafeId?: string
   enableOnlineOrders?: boolean
-  theme?: 'orange' | 'dark' | 'green' | 'blue'
+  theme?: 'orange' | 'dark' | 'green' | 'blue' | 'burgundy' | 'amber' | 'rose' | 'emerald'
 }
 
 export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumber = "Masa 4", isLoggedIn = false, cafeId, enableOnlineOrders = true, theme = 'orange' }: SidebarProps) {

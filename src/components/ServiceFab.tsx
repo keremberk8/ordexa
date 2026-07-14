@@ -28,7 +28,18 @@ export default function ServiceFab({
 
     setIsSubmitting(true);
     try {
-      await createServiceCall(cafeId, tableId, type);
+      // Map type values to match serviceCallService expectations
+      const callTypeMap = {
+        'waiter': 'garson' as const,
+        'bill_cash': 'hesap_nakit' as const,
+        'bill_card': 'hesap_kart' as const,
+      };
+      
+      await createServiceCall({
+        cafeId,
+        tableId,
+        callType: callTypeMap[type],
+      });
       setIsOpen(false);
     } catch (error) {
       console.error('Service call error:', error);

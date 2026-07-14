@@ -933,7 +933,7 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
 
     // If any items are out of stock, return error
     if (outOfStockItems.length > 0) {
-      const error: ServiceError = {
+      const error: any = {
         code: 'INSUFFICIENT_STOCK',
         message: 'Some products are out of stock',
         details: outOfStockItems,
@@ -982,15 +982,15 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
     }
 
     // Fetch product departments for order items
-    const productIds = input.items.map(item => item.product_id);
-    const { data: products } = await supabase
+    const deptProductIds = input.items.map(item => item.product_id);
+    const { data: deptProducts } = await supabase
       .from('products')
       .select('id, department')
-      .in('id', productIds);
+      .in('id', deptProductIds);
 
     const productDepartmentMap = new Map<string, string>();
-    if (products && !('error' in products)) {
-      products.forEach((product: any) => {
+    if (deptProducts && !('error' in deptProducts)) {
+      deptProducts.forEach((product: any) => {
         productDepartmentMap.set(product.id, product.department || 'kitchen');
       });
     }
@@ -1049,7 +1049,7 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
           console.error(`Failed to update stock for product ${item.product_id}:`, stockError);
           // Rollback order if stock update fails
           await supabase.from('orders').delete().eq('id', orderData.id);
-          const error: ServiceError = {
+          const error: any = {
             code: 'STOCK_UPDATE_FAILED',
             message: 'Failed to update product stock',
             details: stockError.message,

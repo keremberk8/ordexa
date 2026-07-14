@@ -93,6 +93,54 @@ function SettingsContent() {
           const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
           if (finalCafe) {
             const cafeSettings = finalCafe.settings as CafeSettings || {};
+            const defaultWorkingHours = {
+              monday: { open: '09:00', close: '22:00', isClosed: false },
+              tuesday: { open: '09:00', close: '22:00', isClosed: false },
+              wednesday: { open: '09:00', close: '22:00', isClosed: false },
+              thursday: { open: '09:00', close: '22:00', isClosed: false },
+              friday: { open: '09:00', close: '23:00', isClosed: false },
+              saturday: { open: '10:00', close: '23:00', isClosed: false },
+              sunday: { open: '10:00', close: '21:00', isClosed: false },
+            };
+
+            const mappedWorkingHours = cafeSettings.working_hours ? {
+              monday: {
+                open: cafeSettings.working_hours.monday?.open || '09:00',
+                close: cafeSettings.working_hours.monday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.monday?.is_closed ?? false
+              },
+              tuesday: {
+                open: cafeSettings.working_hours.tuesday?.open || '09:00',
+                close: cafeSettings.working_hours.tuesday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.tuesday?.is_closed ?? false
+              },
+              wednesday: {
+                open: cafeSettings.working_hours.wednesday?.open || '09:00',
+                close: cafeSettings.working_hours.wednesday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.wednesday?.is_closed ?? false
+              },
+              thursday: {
+                open: cafeSettings.working_hours.thursday?.open || '09:00',
+                close: cafeSettings.working_hours.thursday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.thursday?.is_closed ?? false
+              },
+              friday: {
+                open: cafeSettings.working_hours.friday?.open || '09:00',
+                close: cafeSettings.working_hours.friday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.friday?.is_closed ?? false
+              },
+              saturday: {
+                open: cafeSettings.working_hours.saturday?.open || '09:00',
+                close: cafeSettings.working_hours.saturday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.saturday?.is_closed ?? false
+              },
+              sunday: {
+                open: cafeSettings.working_hours.sunday?.open || '09:00',
+                close: cafeSettings.working_hours.sunday?.close || '22:00',
+                isClosed: cafeSettings.working_hours.sunday?.is_closed ?? false
+              }
+            } : defaultWorkingHours;
+
             setSettings({
               name: finalCafe.name || '',
               description: finalCafe.description || '',
@@ -115,15 +163,7 @@ function SettingsContent() {
               cafeSubtitle: finalCafe.description || '',
               isOrderingActive: cafeSettings.is_ordering_active !== false,
               isFeedbackActive: cafeSettings.is_feedback_active !== false,
-              workingHours: cafeSettings.working_hours || {
-                monday: { open: '09:00', close: '22:00', isClosed: false },
-                tuesday: { open: '09:00', close: '22:00', isClosed: false },
-                wednesday: { open: '09:00', close: '22:00', isClosed: false },
-                thursday: { open: '09:00', close: '22:00', isClosed: false },
-                friday: { open: '09:00', close: '23:00', isClosed: false },
-                saturday: { open: '10:00', close: '23:00', isClosed: false },
-                sunday: { open: '10:00', close: '21:00', isClosed: false },
-              },
+              workingHours: mappedWorkingHours,
             });
             localStorage.setItem('cafeSlug', finalCafe.slug);
           } else {
@@ -173,7 +213,7 @@ function SettingsContent() {
         currency: settings.currency,
         settings: {
           enableOnlineOrders: settings.enableOnlineOrders,
-          enableBillRequest: settings.isBillRequest,
+          enableBillRequest: settings.enableBillRequest,
           bill_request_type: settings.enableBillRequestType,
           enableRatings: settings.isFeedbackActive,
           show_product_images: settings.showProductImages,
@@ -181,7 +221,43 @@ function SettingsContent() {
           is_waiter_call_active: settings.enableWaiterCall,
           is_ordering_active: settings.isOrderingActive,
           is_feedback_active: settings.isFeedbackActive,
-          working_hours: settings.workingHours,
+          working_hours: {
+            monday: {
+              open: settings.workingHours.monday.open,
+              close: settings.workingHours.monday.close,
+              is_closed: settings.workingHours.monday.isClosed
+            },
+            tuesday: {
+              open: settings.workingHours.tuesday.open,
+              close: settings.workingHours.tuesday.close,
+              is_closed: settings.workingHours.tuesday.isClosed
+            },
+            wednesday: {
+              open: settings.workingHours.wednesday.open,
+              close: settings.workingHours.wednesday.close,
+              is_closed: settings.workingHours.wednesday.isClosed
+            },
+            thursday: {
+              open: settings.workingHours.thursday.open,
+              close: settings.workingHours.thursday.close,
+              is_closed: settings.workingHours.thursday.isClosed
+            },
+            friday: {
+              open: settings.workingHours.friday.open,
+              close: settings.workingHours.friday.close,
+              is_closed: settings.workingHours.friday.isClosed
+            },
+            saturday: {
+              open: settings.workingHours.saturday.open,
+              close: settings.workingHours.saturday.close,
+              is_closed: settings.workingHours.saturday.isClosed
+            },
+            sunday: {
+              open: settings.workingHours.sunday.open,
+              close: settings.workingHours.sunday.close,
+              is_closed: settings.workingHours.sunday.isClosed
+            }
+          },
           welcomeMessage: settings.welcomeMessage,
         } as CafeSettings
       };
@@ -371,6 +447,7 @@ function SettingsContent() {
             )}
           </CardContent>
         </Card>
+        </motion.div>
 
         {/* Çalışma Saatleri */}
         <motion.div
@@ -483,57 +560,57 @@ function SettingsContent() {
               <div className="flex items-center justify-between">
                 <div>
                   <Label htmlFor="enableOnlineOrders">Masadan Online Sipariş</Label>
-                <p className="text-sm text-muted-foreground">
-                  Müşteriler kendileri sipariş geçebilsin mi?
-                </p>
+                  <p className="text-sm text-muted-foreground">
+                    Müşteriler kendileri sipariş geçebilsin mi?
+                  </p>
+                </div>
+                <Switch
+                  id="enableOnlineOrders"
+                  checked={settings.enableOnlineOrders}
+                  onCheckedChange={(checked) => setSettings({ ...settings, enableOnlineOrders: checked })}
+                />
               </div>
-              <Switch
-                id="enableOnlineOrders"
-                checked={settings.enableOnlineOrders}
-                onCheckedChange={(checked) => setSettings({ ...settings, enableOnlineOrders: checked })}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="enableBillRequest">Masada Hesap İsteme</Label>
-                <p className="text-sm text-muted-foreground">
-                  Müşteriler hesap isteyebilsin mi?
-                </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="enableBillRequest">Masada Hesap İsteme</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Müşteriler hesap isteyebilsin mi?
+                  </p>
+                </div>
+                <Switch
+                  id="enableBillRequest"
+                  checked={settings.enableBillRequest}
+                  onCheckedChange={(checked) => setSettings({ ...settings, enableBillRequest: checked })}
+                />
               </div>
-              <Switch
-                id="enableBillRequest"
-                checked={settings.enableBillRequest}
-                onCheckedChange={(checked) => setSettings({ ...settings, enableBillRequest: checked })}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="isFeedbackActive">Müşteri Değerlendirme Sistemi</Label>
-                <p className="text-sm text-muted-foreground">
-                  Müşteriler hizmeti değerlendirebilsin mi?
-                </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="isFeedbackActive">Müşteri Değerlendirme Sistemi</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Müşteriler hizmeti değerlendirebilsin mi?
+                  </p>
+                </div>
+                <Switch
+                  id="isFeedbackActive"
+                  checked={settings.isFeedbackActive}
+                  onCheckedChange={(checked) => setSettings({ ...settings, isFeedbackActive: checked })}
+                />
               </div>
-              <Switch
-                id="isFeedbackActive"
-                checked={settings.isFeedbackActive}
-                onCheckedChange={(checked) => setSettings({ ...settings, isFeedbackActive: checked })}
-              />
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <Label htmlFor="showProductImages">Ürün Görselleri Gösterimi</Label>
-                <p className="text-sm text-muted-foreground">
-                  Menüde ürün görselleri gösterilsin mi?
-                </p>
+              <div className="flex items-center justify-between">
+                <div>
+                  <Label htmlFor="showProductImages">Ürün Görselleri Gösterimi</Label>
+                  <p className="text-sm text-muted-foreground">
+                    Menüde ürün görselleri gösterilsin mi?
+                  </p>
+                </div>
+                <Switch
+                  id="showProductImages"
+                  checked={settings.showProductImages}
+                  onCheckedChange={(checked) => setSettings({ ...settings, showProductImages: checked })}
+                />
               </div>
-              <Switch
-                id="showProductImages"
-                checked={settings.showProductImages}
-                onCheckedChange={(checked) => setSettings({ ...settings, showProductImages: checked })}
-              />
-            </div>
-          </CardContent>
-        </Card>
+            </CardContent>
+          </Card>
         </motion.div>
 
         {/* Görsel Özelleştirme */}
