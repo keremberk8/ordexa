@@ -147,17 +147,17 @@ function CafeMenuContent() {
       try {
         const supabase = createClient();
         
-        // Smart cafe fetch: handles both UUID and slug
-        console.log('Fetching cafe with identifier:', cafeSlug);
+        // PRIORITY: First fetch cafe by slug from database
+        console.log('Fetching cafe with slug:', cafeSlug);
         const cafeResult = await getCafeByIdOrSlug(cafeSlug);
         
         let finalCafe;
         
-        // Self-healing: Create cafe if it doesn't exist
-        if (!cafeResult.ok) {
-          console.log('Cafe not found, creating self-healing cafe:', cafeSlug);
+        // STRICT RULE: Only create cafe if database returns null/error
+        // NEVER overwrite existing database data with fallback values
+        if (!cafeResult.ok || !cafeResult.data) {
+          console.log('Cafe not found in database, creating self-healing cafe:', cafeSlug);
           
-       // Generate a new UUID for the cafe
           const { data: newCafe, error: createError } = await supabase
             .from('cafes')
             .insert({
@@ -199,16 +199,38 @@ function CafeMenuContent() {
           if (createError || !newCafe) {
             console.error('Failed to create self-healing cafe:', createError);
             console.error('Error details:', JSON.stringify(createError, null, 2));
-            setError(`Kafe "${cafeSlug}" oluşturulamadı. Hata: ${createError?.message || 'Bilinmiyor'}`);
+            setError(`Kafe "${cafeSlug}" bulunamadı ve oluşturulamadı. Lütfen yönetici ile iletişime geçin.`);
             setLoading(false);
             return;
           }
           
           finalCafe = newCafe;
           console.log('Self-healing cafe created:', finalCafe);
+          
+          // Setup admin for the newly created cafe
+          try {
+            const setupResponse = await fetch('/api/auth/setup-admin', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ 
+                cafeId: finalCafe.id,
+                username: cafeSlug,
+                password: '123456'
+              })
+            });
+            
+            if (setupResponse.ok) {
+              console.log('Admin setup successful for cafe:', finalCafe.id);
+            } else {
+              console.error('Admin setup failed:', await setupResponse.text());
+            }
+          } catch (setupError) {
+            console.error('Error during admin setup:', setupError);
+          }
         } else {
+          // Database data takes precedence - use existing cafe
           finalCafe = cafeResult.data;
-          console.log('Cafe found:', finalCafe);
+          console.log('Cafe found in database:', finalCafe.slug, 'ID:', finalCafe.id);
         }
         
         setCafe(finalCafe);
@@ -216,23 +238,24 @@ function CafeMenuContent() {
         setCafeIsActive(finalCafe.is_active !== false);
         
         // Check if online orders are enabled from cafe settings
-        const cafeSettings = finalCafe.settings as any || {};
-        setEnableOnlineOrders(cafeSettings.enableOnlineOrders !== false);
-        setTheme(cafeSettings.theme || 'orange');
+        const cafeSettings = finalCafe.settings || {};
+        setEnableOnlineOrders((cafeSettings as any).enableOnlineOrders !== false);
+        setTheme((cafeSettings as any).theme || 'orange');
 
-        // Fetch table by cafe slug and table number
+        // MULTI-TENANT: Fetch table by cafe_id and table number for strict isolation
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
         
         let finalTable;
         
-        // Self-healing: Create table if it doesn't exist
-        if (!tableResult.ok) {
-          console.log('Table not found, creating self-healing table:', tableNumber);
+        // STRICT RULE: Only create table if database returns null/error
+        // Ensure table belongs to the correct cafe (cafe_id isolation)
+        if (!tableResult.ok || !tableResult.data) {
+          console.log('Table not found in database, creating self-healing table:', tableNumber, 'for cafe:', finalCafe.id);
           
           const { data: newTable, error: createTableError } = await supabase
             .from('tables')
             .insert({
-              cafe_id: finalCafe.id,
+              cafe_id: finalCafe.id, // STRICT: Link to correct cafe
               table_number: tableNumber,
               name: `Masa ${tableNumber}`,
               capacity: 4,
@@ -249,10 +272,22 @@ function CafeMenuContent() {
           }
           
           finalTable = newTable;
-          console.log('Self-healing table created:', finalTable);
+          console.log('Self-healing table created:', finalTable, 'for cafe:', finalCafe.id);
         } else {
+          // Verify table belongs to correct cafe (multi-tenant isolation)
+          if (tableResult.data.cafe_id !== finalCafe.id) {
+            console.error('SECURITY ALERT: Table belongs to different cafe!', {
+              tableCafeId: tableResult.data.cafe_id,
+              expectedCafeId: finalCafe.id,
+              tableNumber: tableNumber
+            });
+            setError('Güvenlik hatası: Masa farklı bir kafeye ait.');
+            setLoading(false);
+            return;
+          }
+          
           finalTable = tableResult.data;
-          console.log('Table found:', finalTable);
+          console.log('Table found in database:', finalTable.table_number, 'for cafe:', finalCafe.id);
         }
         
         setTable(finalTable);
@@ -316,7 +351,7 @@ function CafeMenuContent() {
         filter: `slug=eq.${cafeSlug}`,
       }, (payload) => {
         console.log('Cafe settings updated:', payload.new);
-        const updatedCafe = payload.new as any;
+        const updatedCafe = payload.new;
         
         // Update local state with new settings
         if (updatedCafe.settings) {

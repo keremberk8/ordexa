@@ -66,7 +66,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
       const workbook = XLSX.read(data, { type: 'array', codepage: 65001 });
       const sheetName = workbook.SheetNames[0];
       const sheet = workbook.Sheets[sheetName];
-      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as any[][];
+      const jsonData = XLSX.utils.sheet_to_json(sheet, { header: 1, defval: '' }) as string[][];
 
       const products: ParsedProduct[] = [];
       jsonData.slice(1).forEach((row, index) => {
@@ -383,7 +383,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
         </DialogHeader>
 
         {!showConfirmation ? (
-          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as any)}>
+          <Tabs value={activeTab} onValueChange={(v) => setActiveTab(v as "excel" | "vision" | "text" | "manual")}>
             <TabsList className="grid w-full grid-cols-4">
               <TabsTrigger value="excel">📊 Excel/CSV</TabsTrigger>
               <TabsTrigger value="vision">🤖 AI Vision</TabsTrigger>

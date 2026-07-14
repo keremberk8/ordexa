@@ -947,15 +947,22 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
     const taxAmount = totalAmount * taxRate;
     const finalAmount = totalAmount + taxAmount;
 
-    // Generate order number
-    const orderNumber = `ORD-${Date.now()}-${Math.random().toString(36).substring(2, 8).toUpperCase()}`;
+    // MULTI-TENANT: Generate cafe-specific order number
+    // Get cafe's order count for unique numbering
+    const { data: orderCount } = await supabase
+      .from('orders')
+      .select('id', { count: 'exact', head: true })
+      .eq('cafe_id', input.cafeId);
+    
+    const cafeOrderCount = orderCount?.length || 0;
+    const orderNumber = `ORD-${input.cafeId.substring(0, 8)}-${String(cafeOrderCount + 1).padStart(4, '0')}`;
 
-    // Create order
+    // Create order with strict cafe_id assignment
     const { data: orderData, error: orderError } = await supabase
       .from('orders')
       .insert({
-        cafe_id: input.cafeId,
-        order_number: orderNumber,
+        cafe_id: input.cafeId, // STRICT: Ensure order belongs to correct cafe
+        order_number: orderNumber, // Cafe-specific order number
         total_amount: totalAmount,
         tax_amount: taxAmount,
         discount_amount: 0,
@@ -981,12 +988,13 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       return { ok: false, error: serviceError };
     }
 
-    // Fetch product departments for order items
+    // Fetch product departments for order items with cafe_id filtering
     const deptProductIds = input.items.map(item => item.product_id);
     const { data: deptProducts } = await supabase
       .from('products')
       .select('id, department')
-      .in('id', deptProductIds);
+      .in('id', deptProductIds)
+      .eq('cafe_id', input.cafeId); // MULTI-TENANT: Ensure products belong to correct cafe
 
     const productDepartmentMap = new Map<string, string>();
     if (deptProducts && !('error' in deptProducts)) {
@@ -995,9 +1003,9 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       });
     }
 
-    // Create order items and update stock
+    // Create order items with strict cafe_id assignment
     const orderItems: Database['public']['Tables']['order_items']['Insert'][] = input.items.map((item) => ({
-      cafe_id: input.cafeId,
+      cafe_id: input.cafeId, // STRICT: Ensure order items belong to correct cafe
       order_id: orderData.id,
       product_id: item.product_id,
       quantity: item.quantity,
@@ -1035,13 +1043,13 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
         .single();
       
       if (!fetchError && productData) {
-        const currentStock = (productData as any).stock || 0;
+        const currentStock = productData.stock || 0;
         const newStock = Math.max(0, currentStock - item.quantity);
         
         // Use RPC or atomic update to prevent race conditions
         const { error: stockError } = await supabase
           .from('products')
-          .update({ stock: newStock } as any)
+          .update({ stock: newStock })
           .eq('id', item.product_id)
           .gte('stock', item.quantity); // Only update if stock is sufficient
         
@@ -1152,7 +1160,7 @@ export async function getMonthlyRevenueByCafe(cafeId: string, months: number = 1
   try {
     const supabase = createClient();
 
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from('monthly_revenue')
       .select('*')
       .eq('cafe_id', cafeId)
@@ -1187,7 +1195,7 @@ export async function getOrderHistoryByCafe(cafeId: string, limit: number = 50):
   try {
     const supabase = createClient();
 
-    const { data, error } = await (supabase as any)
+    const { data, error } = await supabase
       .from('order_history')
       .select('*')
       .eq('cafe_id', cafeId)
@@ -1225,7 +1233,7 @@ export async function updateMonthlyRevenue(cafeId: string, orderAmount: number):
     const month = now.getMonth() + 1; // 1-12
 
     // Check if monthly record exists
-    const { data: existingRecord, error: fetchError } = await (supabase as any)
+    const { data: existingRecord, error: fetchError } = await supabase
       .from('monthly_revenue')
       .select('*')
       .eq('cafe_id', cafeId)
@@ -1248,7 +1256,7 @@ export async function updateMonthlyRevenue(cafeId: string, orderAmount: number):
       const newTotalOrders = existingRecord.total_orders + 1;
       const newAverageOrderValue = newTotalRevenue / newTotalOrders;
 
-      const { error: updateError } = await (supabase as any)
+      const { error: updateError } = await supabase
         .from('monthly_revenue')
         .update({
           total_revenue: newTotalRevenue,
@@ -1268,7 +1276,7 @@ export async function updateMonthlyRevenue(cafeId: string, orderAmount: number):
       }
     } else {
       // Create new record
-      const { error: insertError } = await (supabase as any)
+      const { error: insertError } = await supabase
         .from('monthly_revenue')
         .insert({
           cafe_id: cafeId,
@@ -1334,18 +1342,12 @@ export async function archiveOrderToHistory(orderId: string, status: string, pay
       cafe_id: order.cafe_id,
       order_id: order.id,
       table_id: order.table_id,
-      order_number: order.order_number,
       status: status,
       total_amount: order.total_amount,
-      final_amount: order.final_amount,
-      payment_method: paymentMethod || order.payment_method,
-      payment_status: paymentStatus || order.payment_status,
-      items: order.order_items || [],
-      special_requests: order.special_requests,
       completed_at: new Date().toISOString(),
     };
 
-    const { error: historyError } = await (supabase as any)
+    const { error: historyError } = await supabase
       .from('order_history')
       .insert(historyData);
 

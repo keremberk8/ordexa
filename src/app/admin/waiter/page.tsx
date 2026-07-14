@@ -146,7 +146,7 @@ function WaiterContent() {
         status,
         ...(status === 'active' ? { acknowledged_at: new Date().toISOString() } : {}),
         ...(status === 'resolved' ? { completed_at: new Date().toISOString() } : {}),
-      } as any)
+      })
       .eq('id', callId);
   };
 

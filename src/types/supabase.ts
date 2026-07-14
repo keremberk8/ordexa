@@ -221,6 +221,9 @@ export type Database = {
           updated_at: string
           icon: string | null
           stock: number | null
+          department: string | null
+          stock_quantity: number | null
+          min_stock_threshold: number | null
         }
         Insert: {
           cafe_id: string
@@ -239,6 +242,9 @@ export type Database = {
           updated_at?: string
           icon?: string | null
           stock?: number
+          department?: string | null
+          stock_quantity?: number | null
+          min_stock_threshold?: number | null
         }
         Update: {
           cafe_id?: string
@@ -253,6 +259,9 @@ export type Database = {
           options?: Json
           icon?: string | null
           stock?: number
+          department?: string | null
+          stock_quantity?: number | null
+          min_stock_threshold?: number | null
           preparation_time?: number | null
           price?: number
           sort_order?: number
@@ -542,6 +551,8 @@ export type Database = {
           status: string
           table_id: string
           updated_at: string
+          acknowledged_at: string | null
+          completed_at: string | null
         }
         Insert: {
           cafe_id: string
@@ -554,6 +565,8 @@ export type Database = {
           status: string
           table_id: string
           updated_at?: string
+          acknowledged_at?: string | null
+          completed_at?: string | null
         }
         Update: {
           cafe_id?: string
@@ -565,6 +578,77 @@ export type Database = {
           resolved_at?: string | null
           status?: string
           table_id?: string
+          updated_at?: string
+          acknowledged_at?: string | null
+          completed_at?: string | null
+        }
+        Relationships: []
+      }
+      order_history: {
+        Row: {
+          id: string
+          cafe_id: string
+          order_id: string | null
+          table_id: string | null
+          status: string
+          total_amount: number
+          completed_at: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          cafe_id: string
+          order_id?: string | null
+          table_id?: string | null
+          status: string
+          total_amount: number
+          completed_at?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          cafe_id?: string
+          order_id?: string | null
+          table_id?: string | null
+          status?: string
+          total_amount?: number
+          completed_at?: string | null
+          created_at?: string
+        }
+        Relationships: []
+      }
+      monthly_revenue: {
+        Row: {
+          id: string
+          cafe_id: string
+          year: number
+          month: number
+          total_revenue: number
+          total_orders: number
+          average_order_value: number
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          cafe_id: string
+          year: number
+          month: number
+          total_revenue: number
+          total_orders: number
+          average_order_value: number
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          cafe_id?: string
+          year?: number
+          month?: number
+          total_revenue?: number
+          total_orders?: number
+          average_order_value?: number
+          created_at?: string
           updated_at?: string
         }
         Relationships: []

@@ -1,0 +1,116 @@
+import { NextResponse } from 'next/server';
+import { createClient } from '@/lib/supabase/client';
+
+/**
+ * Ensure admin profile exists for the given cafe
+ * Creates admin profile if it doesn't exist
+ */
+async function ensureAdminProfile(cafeId: string, email = 'admin@admin.com', password = 'admin123') {
+  const supabase = createClient();
+  
+  try {
+    // Check if admin profile already exists for this cafe
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('id')
+      .eq('cafe_id', cafeId)
+      .eq('email', email)
+      .single();
+
+    if (existingProfile) {
+      return { 
+        success: true, 
+        message: 'Admin profile already exists for this cafe',
+        profileId: existingProfile.id
+      };
+    }
+
+    // Create admin profile using the custom authentication system
+    const { data: newProfile, error: createError } = await supabase
+      .from('profiles')
+      .insert({
+        id: crypto.randomUUID(),
+        email: email,
+        full_name: 'Admin',
+        role: 'admin',
+        cafe_id: cafeId,
+        password: password,
+        is_active: true,
+        first_login: false
+      })
+      .select()
+      .single();
+
+    if (createError) {
+      console.error('Error creating admin profile:', createError);
+      throw new Error(`Admin profili oluşturulamadı: ${createError.message}`);
+    }
+
+    // Update cafe initial_password to match admin password
+    const { error: cafeUpdateError } = await supabase
+      .from('cafes')
+      .update({ initial_password: password })
+      .eq('id', cafeId);
+
+    if (cafeUpdateError) {
+      console.error('Error updating cafe password:', cafeUpdateError);
+      // Don't fail the request, just log the error
+    }
+
+    return { 
+      success: true, 
+      message: 'Admin user created successfully',
+      profileId: newProfile.id
+    };
+
+  } catch (error) {
+    console.error('Ensure admin profile error:', error);
+    throw error;
+  }
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json();
+    const { cafeId, email = 'admin@admin.com', password = 'admin123' } = body;
+
+    if (!cafeId) {
+      return NextResponse.json({ error: 'cafeId is required' }, { status: 400 });
+    }
+
+    const result = await ensureAdminProfile(cafeId, email, password);
+
+    return NextResponse.json({ 
+      ...result,
+      cafeId,
+      loginInfo: {
+        email: email,
+        password: password
+      }
+    });
+
+  } catch (error) {
+    console.error('Setup admin error:', error);
+    const errorMessage = error instanceof Error ? error.message : 'Unknown error';
+    
+    // Return user-friendly error message
+    return NextResponse.json({ 
+      error: 'Admin profili oluşturulamadı, lütfen veritabanı bağlantısını kontrol edin',
+      details: errorMessage
+    }, { status: 500 });
+  }
+}
+
+export async function GET(request: Request) {
+  const url = new URL(request.url);
+  const cafeId = url.searchParams.get('cafeId');
+
+  if (!cafeId) {
+    return NextResponse.json({ error: 'cafeId is required' }, { status: 400 });
+  }
+
+  return POST(new Request(request.url, {
+    method: 'POST',
+    body: JSON.stringify({ cafeId })
+  }));
+}

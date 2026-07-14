@@ -20,7 +20,7 @@ export type ProductPublicSelect = Pick<
 // Product admin select type
 export type ProductAdminSelect = Pick<
   ProductRow,
-  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured' | 'sort_order' | 'created_at' | 'updated_at' | 'icon' | 'stock'
+  'id' | 'name' | 'description' | 'price' | 'image_url' | 'category_id' | 'is_available' | 'is_featured' | 'sort_order' | 'created_at' | 'updated_at' | 'icon' | 'stock' | 'department' | 'stock_quantity' | 'min_stock_threshold'
 >;
 
 // Create product input type

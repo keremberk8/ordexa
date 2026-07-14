@@ -405,7 +405,7 @@ function AdminMenuContent() {
       is_featured: product.is_featured,
       sort_order: product.sort_order,
       stock: product.stock,
-      icon: (product as any).icon || '',
+      icon: product.icon || '',
     });
     setProductDialogOpen(true);
   };

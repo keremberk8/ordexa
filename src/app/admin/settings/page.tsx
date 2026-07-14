@@ -133,21 +133,27 @@ function SettingsContent() {
             },
             welcomeMessage: settings.welcomeMessage,
           } as CafeSettings
-        } as any;
+        };
 
-        console.log('Autosaving cafe with ID:', cafeId);
-        const result = await updateCafe(cafeId, cafeSettings);
+        console.log('DATABASE-FOCUSED: Saving settings to database for cafe:', cafeId);
+        
+        // STRICT: Database write must succeed before considering save successful
+        const result = await updateCafe(cafeId, cafeSettings as any);
         
         if (result.ok) {
+          // Only update save status after successful database write
           setSaveStatus('saved');
           setTimeout(() => setSaveStatus('idle'), 2000);
+          console.log('DATABASE-FOCUSED: Settings saved successfully to database');
         } else {
-          console.error('Autosave failed:', result.error);
+          console.error('DATABASE-FOCUSED: Save failed, changes not persisted:', result.error);
           setSaveStatus('error');
+          // Consider reverting local state to match database on error
         }
       } catch (err) {
-        console.error('Unexpected error in autosave:', err);
+        console.error('DATABASE-FOCUSED: Unexpected error during save:', err);
         setSaveStatus('error');
+        // Consider reverting local state to match database on error
       }
     }, 1500); // 1.5 second debounce
 

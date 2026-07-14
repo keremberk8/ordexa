@@ -33,6 +33,34 @@ function LoginContent() {
     if (result.ok) {
       const data = result.data;
       
+      // If cafe login, ensure admin profile exists
+      if (data.role === 'cafe_admin' && data.cafeId) {
+        try {
+          const setupResponse = await fetch('/api/auth/setup-admin', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ 
+              cafeId: data.cafeId,
+              email: 'admin@admin.com',
+              password: password
+            })
+          });
+          
+          if (!setupResponse.ok) {
+            const errorData = await setupResponse.json();
+            console.error('Admin setup failed:', errorData);
+            setError('Admin profili oluşturulamadı, lütfen veritabanı bağlantısını kontrol edin');
+            setLoading(false);
+            return;
+          }
+        } catch (setupError) {
+          console.error('Admin setup error:', setupError);
+          setError('Admin profili oluşturulamadı, lütfen veritabanı bağlantısını kontrol edin');
+          setLoading(false);
+          return;
+        }
+      }
+      
       // Set auth cookie
       document.cookie = `auth-token=${data.cafeId || 'super_admin'}; path=/; max-age=86400`;
       

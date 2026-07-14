@@ -83,10 +83,10 @@ function AnalyticsContent() {
           productName: product.name,
           totalQuantity: 0,
           totalAmount: 0,
-          department: (product as any).department || 'kitchen',
-          stockQuantity: (product as any).stock_quantity || 0,
-          minStockThreshold: (product as any).min_stock_threshold || 10,
-          icon: (product as any).icon || '🍽️',
+          department: product.department || 'kitchen',
+          stockQuantity: product.stock_quantity || 0,
+          minStockThreshold: product.min_stock_threshold || 10,
+          icon: product.icon || '🍽️',
         });
       });
 

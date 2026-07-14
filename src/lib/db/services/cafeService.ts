@@ -266,7 +266,7 @@ export async function updateCafe(cafeId: string, updates: {
  * @param tableNumber - The table number
  * @returns ServiceResult with table or error
  */
-export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNumber: string): Promise<ServiceResult<{ id: string; table_number: string; name: string | null; capacity: number | null; location: string | null }>> {
+export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNumber: string): Promise<ServiceResult<{ id: string; table_number: string; name: string | null; capacity: number | null; location: string | null; cafe_id: string }>> {
   if (!cafeSlug || cafeSlug.trim() === '') {
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
@@ -308,7 +308,7 @@ export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNu
 
     const { data: tableData, error: tableError } = await supabase
       .from('tables')
-      .select('id, table_number, name, capacity, location')
+      .select('id, table_number, name, capacity, location, cafe_id')
       .eq('cafe_id', cafeId)
       .eq('table_number', tableNumber)
       .eq('is_active', true)
@@ -324,7 +324,7 @@ export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNu
       return { ok: false, error: serviceError };
     }
 
-    return { ok: true, data: tableData as { id: string; table_number: string; name: string | null; capacity: number | null; location: string | null } };
+    return { ok: true, data: tableData as { id: string; table_number: string; name: string | null; capacity: number | null; location: string | null; cafe_id: string } };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'UNKNOWN_ERROR',
