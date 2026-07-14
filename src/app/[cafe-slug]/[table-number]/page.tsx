@@ -157,16 +157,14 @@ function CafeMenuContent() {
         if (!cafeResult.ok) {
           console.log('Cafe not found, creating self-healing cafe:', cafeSlug);
           
-          // Generate a new UUID for the cafe
+       // Generate a new UUID for the cafe
           const { data: newCafe, error: createError } = await supabase
             .from('cafes')
             .insert({
               name: cafeSlug.charAt(0).toUpperCase() + cafeSlug.slice(1),
               slug: cafeSlug,
               description: 'Otomatik oluşturulmuş kafe',
-              address: '',
-              phone: '',
-              email: '',
+              address: 'Adres Belirtilmedi',
               logo_url: null,
               cover_image_url: null,
               currency: 'TRY',
