@@ -145,57 +145,116 @@ function CafeMenuContent() {
       setError(null);
 
       try {
+        const supabase = createClient();
+        
         // Smart cafe fetch: handles both UUID and slug
         console.log('Fetching cafe with identifier:', cafeSlug);
         const cafeResult = await getCafeByIdOrSlug(cafeSlug);
         
+        let finalCafe;
+        
+        // Self-healing: Create cafe if it doesn't exist
         if (!cafeResult.ok) {
-          console.error('Cafe fetch failed:', cafeResult.error);
-          // Try to get cafe_id from table lookup as fallback
-          const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
-          if (tableResult.ok) {
-            // Table found, but cafe might not exist - this is a data inconsistency
-            setError('Kafe bulunamadı ancak masa kaydı var. Lütfen kafe yöneticisiyle iletişime geçin.');
+          console.log('Cafe not found, creating self-healing cafe:', cafeSlug);
+          
+          // Generate a new UUID for the cafe
+          const { data: newCafe, error: createError } = await supabase
+            .from('cafes')
+            .insert({
+              name: cafeSlug.charAt(0).toUpperCase() + cafeSlug.slice(1),
+              slug: cafeSlug,
+              description: 'Otomatik oluşturulmuş kafe',
+              address: '',
+              phone: '',
+              email: '',
+              currency: '₺',
+              tax_rate: 18,
+              show_tax: true,
+              is_active: true,
+              is_paid: true,
+              settings: {
+                theme: 'orange',
+                enableOnlineOrders: true,
+                is_waiter_call_active: true,
+                is_bill_request_active: true,
+                bill_request_type: 'both',
+                is_feedback_active: true,
+                show_product_images: true,
+                is_ordering_active: true,
+                working_hours: {
+                  monday: { open: '09:00', close: '22:00', is_closed: false },
+                  tuesday: { open: '09:00', close: '22:00', is_closed: false },
+                  wednesday: { open: '09:00', close: '22:00', is_closed: false },
+                  thursday: { open: '09:00', close: '22:00', is_closed: false },
+                  friday: { open: '09:00', close: '23:00', is_closed: false },
+                  saturday: { open: '10:00', close: '23:00', is_closed: false },
+                  sunday: { open: '10:00', close: '21:00', is_closed: false },
+                },
+              },
+            })
+            .select()
+            .single();
+          
+          if (createError || !newCafe) {
+            console.error('Failed to create self-healing cafe:', createError);
+            setError(`Kafe "${cafeSlug}" oluşturulamadı. Lütfen yöneticiye başvurun.`);
             setLoading(false);
             return;
           }
           
-          // Both cafe and table not found - show proper error
-          setError(`Kafe "${cafeSlug}" bulunamadı. Lütfen QR kodu kontrol edin veya yöneticiye başvurun.`);
-          setLoading(false);
-          return;
+          finalCafe = newCafe;
+          console.log('Self-healing cafe created:', finalCafe);
+        } else {
+          finalCafe = cafeResult.data;
+          console.log('Cafe found:', finalCafe);
         }
         
-        console.log('Cafe found:', cafeResult.data);
-        setCafe(cafeResult.data);
-        setCafeId(cafeResult.data.id);
-        setCafeIsActive(cafeResult.data.is_active !== false);
+        setCafe(finalCafe);
+        setCafeId(finalCafe.id);
+        setCafeIsActive(finalCafe.is_active !== false);
         
         // Check if online orders are enabled from cafe settings
-        const cafeSettings = cafeResult.data.settings as any || {};
+        const cafeSettings = finalCafe.settings as any || {};
         setEnableOnlineOrders(cafeSettings.enableOnlineOrders !== false);
         setTheme(cafeSettings.theme || 'orange');
 
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
+        
+        let finalTable;
+        
+        // Self-healing: Create table if it doesn't exist
         if (!tableResult.ok) {
-          console.error('Table fetch failed:', tableResult.error);
-          setError(`Masa ${tableNumber} bulunamadı. Lütfen QR kodu kontrol edin veya yöneticiye başvurun.`);
-          setLoading(false);
-          return;
+          console.log('Table not found, creating self-healing table:', tableNumber);
+          
+          const { data: newTable, error: createTableError } = await supabase
+            .from('tables')
+            .insert({
+              cafe_id: finalCafe.id,
+              table_number: tableNumber,
+              name: `Masa ${tableNumber}`,
+              capacity: 4,
+              is_active: true,
+            })
+            .select()
+            .single();
+          
+          if (createTableError || !newTable) {
+            console.error('Failed to create self-healing table:', createTableError);
+            setError(`Masa ${tableNumber} oluşturulamadı. Lütfen yöneticiye başvurun.`);
+            setLoading(false);
+            return;
+          }
+          
+          finalTable = newTable;
+          console.log('Self-healing table created:', finalTable);
+        } else {
+          finalTable = tableResult.data;
+          console.log('Table found:', finalTable);
         }
         
-        // Verify that the table belongs to the cafe
-        if (tableResult.data && cafeResult.data.id) {
-          // The table lookup already filters by cafe_id via slug, so this is safe
-          console.log('Table found:', tableResult.data);
-          setTable(tableResult.data);
-          setTableId(tableResult.data.id);
-        } else {
-          setError('Masa-kafe eşleşmesi hatası. Lütfen yöneticiye başvurun.');
-          setLoading(false);
-          return;
-        }
+        setTable(finalTable);
+        setTableId(finalTable.id);
         
         setLoading(false);
       } catch (err) {

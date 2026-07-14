@@ -260,7 +260,7 @@ function SettingsContent() {
           },
           welcomeMessage: settings.welcomeMessage,
         } as CafeSettings
-      };
+      } as any;
 
       console.log('Attempting to update cafe with ID:', cafeId);
       const result = await updateCafe(cafeId, cafeSettings);

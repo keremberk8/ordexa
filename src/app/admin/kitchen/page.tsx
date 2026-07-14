@@ -37,10 +37,10 @@ function KitchenContent() {
       const ordersResult = await getOrdersByCafe(cafeId, true);
       
       if (ordersResult.ok) {
-        // Filter orders for kitchen items only and exclude cancelled/completed orders
+        // Filter orders for kitchen items only and exclude cancelled/completed/delivered orders
         const kitchenOrders = ordersResult.data.filter(order => {
-          // Exclude cancelled and completed orders from active view
-          if (order.status === 'cancelled' || order.status === 'completed') return false;
+          // Exclude cancelled, completed, and delivered orders from active view
+          if (order.status === 'cancelled' || order.status === 'completed' || order.status === 'delivered') return false;
           
           if (!order.items) return false;
           return order.items.some((item: any) => {
@@ -98,8 +98,8 @@ function KitchenContent() {
             const ordersResult = await getOrdersByCafe(cafeId);
             if (ordersResult.ok) {
               const kitchenOrders = ordersResult.data.filter(order => {
-                // Exclude cancelled and completed orders from active view
-                if (order.status === 'cancelled' || order.status === 'completed') return false;
+                // Exclude cancelled, completed, and delivered orders from active view
+                if (order.status === 'cancelled' || order.status === 'completed' || order.status === 'delivered') return false;
                 
                 if (!order.items) return false;
                 return order.items.some((item: any) => {
