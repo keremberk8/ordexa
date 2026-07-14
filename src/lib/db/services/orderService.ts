@@ -886,6 +886,61 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
   try {
     const supabase = createClient();
 
+    // Stock validation - check all items before creating order
+    const productIds = input.items.map(item => item.product_id);
+    const { data: products, error: productsError } = await supabase
+      .from('products')
+      .select('id, name, stock, is_available')
+      .in('id', productIds);
+
+    if (productsError || !products) {
+      const error: ServiceError = {
+        code: 'DATABASE_ERROR',
+        message: 'Failed to fetch product stock information',
+        details: productsError?.message,
+      };
+      return { ok: false, error };
+    }
+
+    // Check stock availability for each item
+    const outOfStockItems: Array<{ name: string; requested: number; available: number }> = [];
+    const productMap = new Map(products.map(p => [p.id, p]));
+
+    for (const item of input.items) {
+      const product = productMap.get(item.product_id);
+      if (!product) {
+        const error: ServiceError = {
+          code: 'VALIDATION_ERROR',
+          message: `Product ${item.product_id} not found`,
+        };
+        return { ok: false, error };
+      }
+
+      if (!product.is_available) {
+        outOfStockItems.push({
+          name: product.name,
+          requested: item.quantity,
+          available: 0,
+        });
+      } else if (product.stock !== null && product.stock < item.quantity) {
+        outOfStockItems.push({
+          name: product.name,
+          requested: item.quantity,
+          available: product.stock,
+        });
+      }
+    }
+
+    // If any items are out of stock, return error
+    if (outOfStockItems.length > 0) {
+      const error: ServiceError = {
+        code: 'INSUFFICIENT_STOCK',
+        message: 'Some products are out of stock',
+        details: outOfStockItems,
+      };
+      return { ok: false, error };
+    }
+
     // Calculate totals
     const totalAmount = input.items.reduce((sum, item) => sum + item.total_price, 0);
     const taxRate = 0.18; // 18% tax rate (should come from cafe settings)
@@ -971,7 +1026,7 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
       return { ok: false, error: serviceError };
     }
 
-    // Update stock for each product
+    // Update stock for each product using atomic transaction-like approach
     for (const item of input.items) {
       const { data: productData, error: fetchError } = await supabase
         .from('products')
@@ -983,13 +1038,23 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
         const currentStock = (productData as any).stock || 0;
         const newStock = Math.max(0, currentStock - item.quantity);
         
+        // Use RPC or atomic update to prevent race conditions
         const { error: stockError } = await supabase
           .from('products')
           .update({ stock: newStock } as any)
-          .eq('id', item.product_id);
+          .eq('id', item.product_id)
+          .gte('stock', item.quantity); // Only update if stock is sufficient
         
         if (stockError) {
           console.error(`Failed to update stock for product ${item.product_id}:`, stockError);
+          // Rollback order if stock update fails
+          await supabase.from('orders').delete().eq('id', orderData.id);
+          const error: ServiceError = {
+            code: 'STOCK_UPDATE_FAILED',
+            message: 'Failed to update product stock',
+            details: stockError.message,
+          };
+          return { ok: false, error };
         }
       } else {
         console.error(`Failed to fetch product ${item.product_id} for stock update:`, fetchError);

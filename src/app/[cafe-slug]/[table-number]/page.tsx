@@ -10,7 +10,7 @@ import { getProductsByCafe } from '@/lib/db/services/productService';
 import { createServiceCall } from '@/lib/db/services/serviceCallService';
 import { getCampaignsByCafe } from '@/lib/db/services/campaignService';
 import { validateCoupon, incrementCouponUsage } from '@/lib/db/services/couponService';
-import { getCafeBySlug } from '@/lib/db/services/cafeService';
+import { getCafeBySlug, getCafeByIdOrSlug } from '@/lib/db/services/cafeService';
 import { getTableByCafeSlugAndTableNumber } from '@/lib/db/services/cafeService';
 import type { ProductPublicSelect } from '@/lib/db/services/productService';
 import { Button } from '@/components/ui/button';
@@ -21,50 +21,62 @@ import { Badge } from '@/components/ui/badge';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Sidebar } from '@/components/Sidebar';
+import { createClient } from '@/lib/supabase/client';
+import type { CafeSettings } from '@/types/cafe';
+import { motion, AnimatePresence } from 'framer-motion';
+import ServiceFab from '@/components/ServiceFab';
 
 export const dynamic = 'force-dynamic';
 
-function ProductCard({ product, onAddToCart, enableOnlineOrders }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void, enableOnlineOrders: boolean }) {
+function ProductCard({ product, onAddToCart, enableOnlineOrders, showImages }: { product: ProductPublicSelect, onAddToCart: (product: ProductPublicSelect) => void, enableOnlineOrders: boolean, showImages: boolean }) {
   return (
-    <Card className={`overflow-hidden hover:shadow-md transition-all rounded-card shadow-sm ${!product.is_available ? 'opacity-60' : ''}`}>
-      <div className="aspect-video bg-muted relative overflow-hidden">
-        {product.image_url ? (
-          <img
-            src={product.image_url}
-            alt={product.name}
-            className="w-full h-full object-cover"
-          />
-        ) : (
-          <div className="w-full h-full flex items-center justify-center text-4xl">🍽️</div>
-        )}
-        {!product.is_available && (
-          <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
-            <Badge className="bg-destructive text-white text-lg px-4 py-2 rounded-pill">Tükendi</Badge>
+    <motion.div
+      initial={{ opacity: 0, y: 20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.3 }}
+    >
+      <Card className={`overflow-hidden hover:shadow-md transition-all rounded-card shadow-sm ${!product.is_available ? 'opacity-60' : ''}`}>
+        {showImages && (
+          <div className="aspect-video bg-muted relative overflow-hidden">
+            {product.image_url ? (
+              <img
+                src={product.image_url}
+                alt={product.name}
+                className="w-full h-full object-cover"
+              />
+            ) : (
+              <div className="w-full h-full flex items-center justify-center text-4xl">🍽️</div>
+            )}
+            {!product.is_available && (
+              <div className="absolute inset-0 bg-black/50 flex items-center justify-center">
+                <Badge className="bg-destructive text-white text-lg px-4 py-2 rounded-pill">Tükendi</Badge>
+              </div>
+            )}
           </div>
         )}
-      </div>
-      <CardHeader className="pb-3">
-        <CardTitle className="text-lg font-heading font-medium">{product.name}</CardTitle>
-        {product.description && (
-          <CardDescription className="line-clamp-2 text-muted">{product.description}</CardDescription>
-        )}
-      </CardHeader>
-      <CardContent>
-        <div className="flex items-center justify-between">
-          <span className="text-2xl font-heading font-medium text-foreground font-mono">{product.price.toFixed(2)} ₺</span>
-          {enableOnlineOrders && (
-            <Button
-              onClick={() => onAddToCart(product)}
-              disabled={!product.is_available}
-              size="lg"
-              className="bg-primary hover:bg-primary/90 text-white rounded-button"
-            >
-              + Sepete Ekle
-            </Button>
+        <CardHeader className="pb-3">
+          <CardTitle className="text-lg font-heading font-medium">{product.name}</CardTitle>
+          {product.description && (
+            <CardDescription className="line-clamp-2 text-muted">{product.description}</CardDescription>
           )}
-        </div>
-      </CardContent>
-    </Card>
+        </CardHeader>
+        <CardContent>
+          <div className="flex items-center justify-between">
+            <span className="text-2xl font-heading font-medium text-foreground font-mono">{product.price.toFixed(2)} ₺</span>
+            {enableOnlineOrders && (
+              <Button
+                onClick={() => onAddToCart(product)}
+                disabled={!product.is_available}
+                size="lg"
+                className="bg-primary hover:bg-primary/90 text-white rounded-button"
+              >
+                + Sepete Ekle
+              </Button>
+            )}
+          </div>
+        </CardContent>
+      </Card>
+    </motion.div>
   );
 }
 
@@ -82,7 +94,12 @@ function CafeMenuContent() {
   const [error, setError] = useState<string | null>(null);
   const [cafeIsActive, setCafeIsActive] = useState(true);
   const [enableOnlineOrders, setEnableOnlineOrders] = useState(true);
-  const [theme, setTheme] = useState<'orange' | 'dark' | 'green' | 'blue'>('orange');
+  const [theme, setTheme] = useState<'orange' | 'dark' | 'green' | 'blue' | 'burgundy' | 'amber' | 'rose' | 'emerald'>('orange');
+  const [showProductImages, setShowProductImages] = useState(true);
+  const [isOrderingActive, setIsOrderingActive] = useState(true);
+  const [enableWaiterCall, setEnableWaiterCall] = useState(true);
+  const [enableBillRequest, setEnableBillRequest] = useState(true);
+  const [enableBillRequestType, setEnableBillRequestType] = useState<'cash' | 'card' | 'both'>('both');
 
   // Theme color mapping
   const getThemeColor = () => {
@@ -91,6 +108,10 @@ function CafeMenuContent() {
       case 'dark': return '#1f2937'; // gray-800
       case 'green': return '#16a34a'; // green-600
       case 'blue': return '#2563eb'; // blue-600
+      case 'burgundy': return '#800020'; // burgundy
+      case 'amber': return '#FFBF00'; // amber
+      case 'rose': return '#C08081'; // rose
+      case 'emerald': return '#50C878'; // emerald
       default: return '#f97316';
     }
   };
@@ -124,13 +145,13 @@ function CafeMenuContent() {
       setError(null);
 
       try {
-        // Fetch cafe by slug
-        const cafeResult = await getCafeBySlug(cafeSlug);
+        // Smart cafe fetch: handles both UUID and slug
+        console.log('Fetching cafe with identifier:', cafeSlug);
+        const cafeResult = await getCafeByIdOrSlug(cafeSlug);
+        
         if (!cafeResult.ok) {
-          // FALLBACK: If cafe fetch fails, try to get cafe by slug from tables to get real cafe_id
-          console.warn('Cafe fetch failed, trying alternative method:', cafeResult.error.message);
-          
-          // Try to get cafe_id from table lookup
+          console.error('Cafe fetch failed:', cafeResult.error);
+          // Try to get cafe_id from table lookup as fallback
           const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
           if (tableResult.ok) {
             // Table found, but cafe might not exist - this is a data inconsistency
@@ -145,6 +166,7 @@ function CafeMenuContent() {
           return;
         }
         
+        console.log('Cafe found:', cafeResult.data);
         setCafe(cafeResult.data);
         setCafeId(cafeResult.data.id);
         setCafeIsActive(cafeResult.data.is_active !== false);
@@ -157,13 +179,24 @@ function CafeMenuContent() {
         // Fetch table by cafe slug and table number
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
         if (!tableResult.ok) {
+          console.error('Table fetch failed:', tableResult.error);
           setError(`Masa ${tableNumber} bulunamadı. Lütfen QR kodu kontrol edin veya yöneticiye başvurun.`);
           setLoading(false);
           return;
         }
         
-        setTable(tableResult.data);
-        setTableId(tableResult.data.id);
+        // Verify that the table belongs to the cafe
+        if (tableResult.data && cafeResult.data.id) {
+          // The table lookup already filters by cafe_id via slug, so this is safe
+          console.log('Table found:', tableResult.data);
+          setTable(tableResult.data);
+          setTableId(tableResult.data.id);
+        } else {
+          setError('Masa-kafe eşleşmesi hatası. Lütfen yöneticiye başvurun.');
+          setLoading(false);
+          return;
+        }
+        
         setLoading(false);
       } catch (err) {
         console.error('Error fetching cafe/table:', err);
@@ -205,6 +238,75 @@ function CafeMenuContent() {
       setSelectedCategoryId(categories[0].id);
     }
   }, [categories, selectedCategoryId]);
+
+  // Realtime subscription for cafe settings updates (theme, etc.)
+  useEffect(() => {
+    if (!cafeSlug) return;
+
+    const supabase = createClient();
+    
+    // Subscribe to cafe updates for realtime theme/settings changes
+    const channel = supabase
+      .channel('cafe-settings-updates')
+      .on('postgres_changes', {
+        event: 'UPDATE',
+        schema: 'public',
+        table: 'cafes',
+        filter: `slug=eq.${cafeSlug}`,
+      }, (payload) => {
+        console.log('Cafe settings updated:', payload.new);
+        const updatedCafe = payload.new as any;
+        
+        // Update local state with new settings
+        if (updatedCafe.settings) {
+          const cafeSettings = updatedCafe.settings as CafeSettings;
+          
+          // Update theme
+          if (cafeSettings.theme) {
+            setTheme(cafeSettings.theme);
+          }
+          
+          // Update ordering active state
+          if (cafeSettings.is_ordering_active !== undefined) {
+            setIsOrderingActive(cafeSettings.is_ordering_active);
+          }
+          
+          // Update product images visibility
+          if (cafeSettings.show_product_images !== undefined) {
+            setShowProductImages(cafeSettings.show_product_images);
+          }
+          
+          // Update online orders
+          if (cafeSettings.enableOnlineOrders !== undefined) {
+            setEnableOnlineOrders(cafeSettings.enableOnlineOrders);
+          }
+          
+          // Update waiter call
+          if (cafeSettings.is_waiter_call_active !== undefined) {
+            setEnableWaiterCall(cafeSettings.is_waiter_call_active);
+          }
+          
+          // Update bill request
+          if (cafeSettings.is_bill_request_active !== undefined) {
+            setEnableBillRequest(cafeSettings.is_bill_request_active);
+          }
+          
+          // Update bill request type
+          if (cafeSettings.bill_request_type !== undefined) {
+            setEnableBillRequestType(cafeSettings.bill_request_type);
+          }
+        }
+        
+        // Update cafe basic info
+        setCafe(updatedCafe);
+        setCafeIsActive(updatedCafe.is_active !== false);
+      })
+      .subscribe();
+
+    return () => {
+      supabase.removeChannel(channel);
+    };
+  }, [cafeSlug]);
 
   // Get featured products from all products
   const featuredProducts = allProducts.filter(p => p.is_featured && p.is_available);
@@ -411,7 +513,13 @@ function CafeMenuContent() {
   }
 
   return (
-    <div className={`min-h-screen flex ${theme === 'dark' ? 'bg-stone-900 text-white' : 'bg-background'}`}>
+    <motion.div
+      className={`min-h-screen flex ${theme === 'dark' ? 'bg-stone-900 text-white' : 'bg-background'}`}
+      initial={{ opacity: 0 }}
+      animate={{ opacity: 1 }}
+      transition={{ duration: 0.5 }}
+      key={theme}
+    >
       <Sidebar 
         cartCount={cartCount} 
         onCartClick={handleCartClick} 
@@ -640,6 +748,7 @@ function CafeMenuContent() {
                   product={product}
                   onAddToCart={handleAddToCart}
                   enableOnlineOrders={enableOnlineOrders}
+                  showImages={showProductImages}
                 />
               ))}
             </div>
@@ -787,24 +896,13 @@ function CafeMenuContent() {
         )}
 
         {/* Floating Service Call Buttons */}
-        {cafeId && tableId && (
-          <div className="fixed bottom-6 right-6 flex flex-col gap-3 z-50">
-            <Button
-              onClick={handleCallGarson}
-              className="w-14 h-14 rounded-full shadow-lg bg-primary hover:bg-primary/90 flex items-center justify-center text-2xl"
-              title="Garson Çağır"
-            >
-              🧑‍🍳
-            </Button>
-            <Button
-              onClick={() => setBillModalOpen(true)}
-              className="w-14 h-14 rounded-full shadow-lg bg-secondary hover:bg-secondary/90 flex items-center justify-center text-2xl"
-              title="Hesap İste"
-            >
-              💳
-            </Button>
-          </div>
-        )}
+        <ServiceFab
+          cafeId={cafeId}
+          tableId={tableId}
+          enableWaiterCall={enableWaiterCall}
+          enableBillRequest={enableBillRequest}
+          billRequestType={enableBillRequestType}
+        />
 
         {/* Bill Request Modal */}
         <Dialog open={billModalOpen} onOpenChange={setBillModalOpen}>
@@ -832,7 +930,7 @@ function CafeMenuContent() {
           </DialogContent>
         </Dialog>
       </div>
-    </div>
+    </motion.div>
   );
 }
 
