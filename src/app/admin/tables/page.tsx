@@ -8,6 +8,7 @@ import {
   createTableForCafe, 
   updateTableForCafe,
   softDeleteTableForCafe,
+  bulkDeleteTables,
   TableAdminSelect 
 } from '@/lib/db/services/tableService';
 import { getCafeById } from '@/lib/db/services/cafeService';
@@ -56,6 +57,8 @@ function AdminTablesContent() {
   const [selectedTableForQr, setSelectedTableForQr] = useState<TableAdminSelect | null>(null);
   const [bulkQrModalOpen, setBulkQrModalOpen] = useState(false);
   const [cafeSlug, setCafeSlug] = useState<string | null>(null);
+  const [selectedTables, setSelectedTables] = useState<Set<string>>(new Set());
+  const [isDeletingBulk, setIsDeletingBulk] = useState(false);
   
   const [tableForm, setTableForm] = useState({
     table_number: '',
@@ -231,6 +234,55 @@ function AdminTablesContent() {
     const tablesResult = await getTablesWithOccupancyByCafe(targetCafeId);
     if (tablesResult.ok) {
       setTables(tablesResult.data);
+    }
+  };
+
+  const handleBulkDeleteTables = async () => {
+    const targetCafeId = cafeId || localStorage.getItem('current_cafe_id');
+    if (!targetCafeId) {
+      alert("Kafe ID bulunamadı");
+      return;
+    }
+
+    if (selectedTables.size === 0) {
+      alert("Lütfen silmek için en az bir masa seçin");
+      return;
+    }
+
+    if (!confirm(`${selectedTables.size} masayı silmek istediğinizden emin misiniz?`)) return;
+
+    setIsDeletingBulk(true);
+    
+    // Optimistic UI: Remove selected tables from local state immediately
+    const selectedIdsArray = Array.from(selectedTables);
+    setAllTables(allTables.filter(t => !selectedTables.has(t.id)));
+    setSelectedTables(new Set());
+
+    const result = await bulkDeleteTables(targetCafeId, selectedIdsArray);
+    if (!result.ok) {
+      alert(result.error.message);
+      // Revert optimistic update on error
+      fetchData();
+    }
+
+    setIsDeletingBulk(false);
+  };
+
+  const toggleTableSelection = (tableId: string) => {
+    const newSelected = new Set(selectedTables);
+    if (newSelected.has(tableId)) {
+      newSelected.delete(tableId);
+    } else {
+      newSelected.add(tableId);
+    }
+    setSelectedTables(newSelected);
+  };
+
+  const toggleAllTables = () => {
+    if (selectedTables.size === allTables.length) {
+      setSelectedTables(new Set());
+    } else {
+      setSelectedTables(new Set(allTables.map(t => t.id)));
     }
   };
 
@@ -619,13 +671,39 @@ function AdminTablesContent() {
       {/* All Tables Management */}
       <Card>
         <CardHeader>
-          <CardTitle>Tüm Masalar</CardTitle>
-          <CardDescription>Masa düzenleme ve silme işlemleri</CardDescription>
+          <div className="flex justify-between items-center">
+            <div>
+              <CardTitle>Tüm Masalar</CardTitle>
+              <CardDescription>Masa düzenleme ve silme işlemleri</CardDescription>
+            </div>
+            <div className="flex items-center gap-2">
+              {selectedTables.size > 0 && (
+                <Button 
+                  variant="destructive" 
+                  onClick={handleBulkDeleteTables}
+                  disabled={isDeletingBulk}
+                  className="bg-red-600 hover:bg-red-700 text-white"
+                >
+                  {isDeletingBulk ? 'Siliniyor...' : `Seçilenleri Sil (${selectedTables.size})`}
+                </Button>
+              )}
+            </div>
+          </div>
         </CardHeader>
         <CardContent>
           <Table>
             <TableHeader>
               <TableRow>
+                <TableHead>
+                  <label className="flex items-center gap-2 cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={selectedTables.size === allTables.length && allTables.length > 0}
+                      onChange={toggleAllTables}
+                      className="w-4 h-4 rounded border-gray-300"
+                    />
+                  </label>
+                </TableHead>
                 <TableHead>Masa No</TableHead>
                 <TableHead>Ad</TableHead>
                 <TableHead>Kapasite</TableHead>
@@ -636,7 +714,15 @@ function AdminTablesContent() {
             </TableHeader>
             <TableBody>
               {allTables.map((table) => (
-                <TableRow key={table.id}>
+                <TableRow key={table.id} className={selectedTables.has(table.id) ? 'bg-blue-50' : ''}>
+                  <TableCell>
+                    <input
+                      type="checkbox"
+                      checked={selectedTables.has(table.id)}
+                      onChange={() => toggleTableSelection(table.id)}
+                      className="w-4 h-4 rounded border-gray-300 cursor-pointer"
+                    />
+                  </TableCell>
                   <TableCell className="font-medium">{table.table_number}</TableCell>
                   <TableCell>{table.name || '-'}</TableCell>
                   <TableCell>{table.capacity} kişi</TableCell>

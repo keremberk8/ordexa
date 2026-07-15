@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAllCafes, createCafe, toggleCafeStatus, CreateCafeInput } from '@/lib/db/services/authService';
+import { getAllCafes, createCafe, toggleCafeStatus, deleteCafe, CreateCafeInput } from '@/lib/db/services/authService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -19,6 +19,7 @@ function SuperAdminContent() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
+  const [selectedCafes, setSelectedCafes] = useState<string[]>([]);
   
   const [cafeForm, setCafeForm] = useState({
     slug: '',
@@ -80,6 +81,49 @@ function SuperAdminContent() {
       fetchCafes();
     } else {
       setError(result.error.message);
+    }
+  };
+
+  const handleDeleteCafe = async (cafeId: string, cafeName: string) => {
+    if (!confirm(`"${cafeName}" kafesini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
+      return;
+    }
+
+    const result = await deleteCafe(cafeId);
+    if (result.ok) {
+      fetchCafes();
+    } else {
+      setError(result.error.message);
+    }
+  };
+
+  const handleBulkDelete = async () => {
+    if (selectedCafes.length === 0) {
+      alert('Lütfen silmek için en az bir kafe seçin.');
+      return;
+    }
+
+    if (!confirm(`${selectedCafes.length} kafeyi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
+      return;
+    }
+
+    let successCount = 0;
+    let errorCount = 0;
+
+    for (const cafeId of selectedCafes) {
+      const result = await deleteCafe(cafeId);
+      if (result.ok) {
+        successCount++;
+      } else {
+        errorCount++;
+      }
+    }
+
+    setSelectedCafes([]);
+    fetchCafes();
+
+    if (errorCount > 0) {
+      setError(`${successCount} kafe başarıyla silindi, ${errorCount} kafe silinemedi.`);
     }
   };
 
@@ -157,8 +201,17 @@ function SuperAdminContent() {
 
       <Card>
         <CardHeader>
-          <CardTitle>Kafeler</CardTitle>
-          <CardDescription>Toplam {cafes.length} kafe</CardDescription>
+          <div className="flex items-center justify-between">
+            <div>
+              <CardTitle>Kafeler</CardTitle>
+              <CardDescription>Toplam {cafes.length} kafe</CardDescription>
+            </div>
+            {selectedCafes.length > 0 && (
+              <Button variant="destructive" onClick={handleBulkDelete}>
+                🗑️ {selectedCafes.length} Kafe Sil
+              </Button>
+            )}
+          </div>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -171,6 +224,17 @@ function SuperAdminContent() {
             <Table>
               <TableHeader>
                 <TableRow>
+                  <TableHead className="w-12">
+                    <input
+                      type="checkbox"
+                      className="rounded"
+                      onChange={(e) => {
+                        const checked = e.target.checked;
+                        const selectedIds = checked ? cafes.map(c => c.id) : [];
+                        setSelectedCafes(selectedIds);
+                      }}
+                    />
+                  </TableHead>
                   <TableHead>Kafe Adı</TableHead>
                   <TableHead>Slug</TableHead>
                   <TableHead>Durum</TableHead>
@@ -182,6 +246,20 @@ function SuperAdminContent() {
               <TableBody>
                 {cafes.map((cafe) => (
                   <TableRow key={cafe.id}>
+                    <TableCell>
+                      <input
+                        type="checkbox"
+                        className="rounded"
+                        checked={selectedCafes.includes(cafe.id)}
+                        onChange={(e) => {
+                          if (e.target.checked) {
+                            setSelectedCafes([...selectedCafes, cafe.id]);
+                          } else {
+                            setSelectedCafes(selectedCafes.filter(id => id !== cafe.id));
+                          }
+                        }}
+                      />
+                    </TableCell>
                     <TableCell className="font-medium">{cafe.name}</TableCell>
                     <TableCell>{cafe.slug}</TableCell>
                     <TableCell>
@@ -228,6 +306,13 @@ function SuperAdminContent() {
                           className="gap-1"
                         >
                           👁️ Denetle
+                        </Button>
+                        <Button
+                          size="sm"
+                          variant="destructive"
+                          onClick={() => handleDeleteCafe(cafe.id, cafe.name)}
+                        >
+                          🗑️ Sil
                         </Button>
                       </div>
                     </TableCell>

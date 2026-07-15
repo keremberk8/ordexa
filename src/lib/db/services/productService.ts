@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 
 // Zod schema for cafeId validation - temporarily disabled for testing
 const CafeIdSchema = z.string().min(1, 'Cafe ID is required');
@@ -72,25 +73,18 @@ export async function getProductsByCafe(cafeId: string): Promise<ServiceResult<P
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, name, description, price, image_url, category_id, is_available')
-      .eq('cafe_id', cafeId);
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch products',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('products')
+        .select('id, name, description, price, image_url, category_id, is_available')
+        .eq('cafe_id', cafeId)
+    );
 
     return { ok: true, data: data as ProductPublicSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch products',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -118,23 +112,16 @@ export async function getProductsByCafeForAdmin(cafeId: string): Promise<Service
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
-      .eq('cafe_id', cafeId)
-      .order('sort_order', { ascending: true });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch products',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('products')
+        .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
+        .eq('cafe_id', cafeId)
+        .order('sort_order', { ascending: true })
+    );
 
     // Add fallback icons for products without icons
-    const productsWithIcons = (data as ProductAdminSelect[]).map(product => {
+    const productsWithIcons = data.map(product => {
       if (!product.icon || product.icon.trim() === '') {
         return { ...product, icon: predictIconFallback(product.name) };
       }
@@ -144,8 +131,8 @@ export async function getProductsByCafeForAdmin(cafeId: string): Promise<Service
     return { ok: true, data: productsWithIcons };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch products',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -232,28 +219,21 @@ export async function getProductsByCategory(cafeId: string, categoryId: string):
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('products')
-      .select('id, name, description, price, image_url, category_id, is_available')
-      .eq('cafe_id', cafeId)
-      .eq('category_id', categoryId)
-      .eq('is_available', true)
-      .order('sort_order', { ascending: true });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch products by category',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('products')
+        .select('id, name, description, price, image_url, category_id, is_available')
+        .eq('cafe_id', cafeId)
+        .eq('category_id', categoryId)
+        .eq('is_available', true)
+        .order('sort_order', { ascending: true })
+    );
 
     return { ok: true, data: data as ProductPublicSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch products by category',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -281,38 +261,31 @@ export async function createProduct(input: CreateProductInput): Promise<ServiceR
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('products')
-      .insert({
-        cafe_id: input.cafeId,
-        name: input.name,
-        description: input.description,
-        price: input.price,
-        image_url: input.image_url,
-        category_id: input.category_id,
-        is_available: input.is_available ?? true,
-        is_featured: input.is_featured ?? false,
-        sort_order: input.sort_order ?? 0,
-        stock: input.stock !== undefined ? input.stock : null,
-        icon: input.icon || '🍽️',
-      } as Database['public']['Tables']['products']['Insert'])
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to create product',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('products')
+        .insert({
+          cafe_id: input.cafeId,
+          name: input.name,
+          description: input.description,
+          price: input.price,
+          image_url: input.image_url,
+          category_id: input.category_id,
+          is_available: input.is_available ?? true,
+          is_featured: input.is_featured ?? false,
+          sort_order: input.sort_order ?? 0,
+          stock: input.stock !== undefined ? input.stock : null,
+          icon: input.icon || '🍽️',
+        } as Database['public']['Tables']['products']['Insert'])
+        .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
+        .single()
+    );
 
     return { ok: true, data: data as ProductAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to create product',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -342,27 +315,20 @@ export async function updateProduct(cafeId: string, productId: string, input: Up
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('products')
-      .update(input as Database['public']['Tables']['products']['Update'])
-      .eq('id', productId)
-      .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to update product',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('products')
+        .update(input as Database['public']['Tables']['products']['Update'])
+        .eq('id', productId)
+        .select('id, name, description, price, image_url, category_id, is_available, is_featured, sort_order, created_at, updated_at, icon, stock')
+        .single()
+    );
 
     return { ok: true, data: data as ProductAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update product',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -395,26 +361,19 @@ export async function deleteProduct(cafeId: string, productId: string): Promise<
   try {
     const supabase = createClient();
 
-    const { error } = await supabase
-      .from('products')
-      .delete()
-      .eq('cafe_id', cafeId)
-      .eq('id', productId);
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to delete product',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('products')
+        .delete()
+        .eq('cafe_id', cafeId)
+        .eq('id', productId)
+    );
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to delete product',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -445,26 +404,19 @@ export async function bulkDeleteProducts(cafeId: string, productIds: string[]): 
   try {
     const supabase = createClient();
 
-    const { error } = await supabase
-      .from('products')
-      .delete()
-      .eq('cafe_id', cafeId)
-      .in('id', productIds);
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to bulk delete products',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('products')
+        .delete()
+        .eq('cafe_id', cafeId)
+        .in('id', productIds)
+    );
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to bulk delete products',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };

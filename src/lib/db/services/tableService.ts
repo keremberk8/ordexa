@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 import { createTableSchema, CreateTableInput, UpdateTableInput } from '../validators/table.schema';
 
 // Zod schema for cafeId validation
@@ -44,29 +45,22 @@ export async function getPublicTablesByCafe(cafeId: string): Promise<ServiceResu
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('tables')
-      .select('id, table_number, name, capacity, location')
-      .eq('cafe_id', cafeId)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .order('table_number', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch public tables',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('tables')
+        .select('id, table_number, name, capacity, location')
+        .eq('cafe_id', cafeId)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .order('table_number', { ascending: true })
+        .order('created_at', { ascending: false })
+    );
 
     return { ok: true, data: data as TablePublicSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch public tables',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -94,27 +88,20 @@ export async function getTablesByCafe(cafeId: string): Promise<ServiceResult<Tab
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('tables')
-      .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
-      .eq('cafe_id', cafeId)
-      .order('table_number', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch tables',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('tables')
+        .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
+        .eq('cafe_id', cafeId)
+        .order('table_number', { ascending: true })
+        .order('created_at', { ascending: false })
+    );
 
     return { ok: true, data: data as TableAdminSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch tables',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -155,29 +142,22 @@ export async function getPublicTableByIdForCafe(cafeId: string, tableId: string)
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('tables')
-      .select('id, table_number, name, capacity, location')
-      .eq('cafe_id', cafeId)
-      .eq('id', tableId)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Table not found' : 'Failed to fetch table',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('tables')
+        .select('id, table_number, name, capacity, location')
+        .eq('cafe_id', cafeId)
+        .eq('id', tableId)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .single()
+    );
 
     return { ok: true, data: data as TablePublicSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch table',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -220,44 +200,37 @@ export async function createTableForCafe(cafeId: string, input: unknown): Promis
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('tables')
-      .insert({
-        cafe_id: cafeId,
-        table_number: validatedInput.table_number,
-        name: validatedInput.name,
-        qr_code: validatedInput.qr_code,
-        capacity: validatedInput.capacity,
-        is_active: validatedInput.is_active,
-        location: validatedInput.location,
-      } as Database['public']['Tables']['tables']['Insert'])
-      .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
-      .single();
+    const data = await executeQuery(
+      supabase
+        .from('tables')
+        .insert({
+          cafe_id: cafeId,
+          table_number: validatedInput.table_number,
+          name: validatedInput.name,
+          qr_code: validatedInput.qr_code,
+          capacity: validatedInput.capacity,
+          is_active: validatedInput.is_active,
+          location: validatedInput.location,
+        } as Database['public']['Tables']['tables']['Insert'])
+        .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
+        .single()
+    );
 
-    if (error) {
-      // Handle unique constraint violation
-      if (error.code === '23505') {
-        const serviceError: ServiceError = {
-          code: 'VALIDATION_ERROR',
-          message: 'Table number already exists for this cafe',
-          details: error.message,
-        };
-        return { ok: false, error: serviceError };
-      }
-
+    return { ok: true, data: data as TableAdminSelect };
+  } catch (error) {
+    // Handle unique constraint violation
+    if (error instanceof Error && (error as any).code === '23505') {
       const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to create table',
+        code: 'VALIDATION_ERROR',
+        message: 'Table number already exists for this cafe',
         details: error.message,
       };
       return { ok: false, error: serviceError };
     }
 
-    return { ok: true, data: data as TableAdminSelect };
-  } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to create table',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -321,49 +294,32 @@ export async function updateTableForCafe(cafeId: string, tableId: string, input:
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('tables')
-      .update(validatedInput as Database['public']['Tables']['tables']['Update'])
-      .eq('cafe_id', cafeId)
-      .eq('id', tableId)
-      .is('deleted_at', null)
-      .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
-      .single();
+    const data = await executeQuery(
+      supabase
+        .from('tables')
+        .update(validatedInput as Database['public']['Tables']['tables']['Update'])
+        .eq('cafe_id', cafeId)
+        .eq('id', tableId)
+        .is('deleted_at', null)
+        .select('id, table_number, name, qr_code, capacity, is_active, location, deleted_at, created_at, updated_at')
+        .single()
+    );
 
-    if (error) {
-      // Handle unique constraint violation
-      if (error.code === '23505') {
-        const serviceError: ServiceError = {
-          code: 'VALIDATION_ERROR',
-          message: 'Table number already exists for this cafe',
-          details: error.message,
-        };
-        return { ok: false, error: serviceError };
-      }
-
-      // Handle not found
-      if (error.code === 'PGRST116') {
-        const serviceError: ServiceError = {
-          code: 'NOT_FOUND',
-          message: 'Table not found or already deleted',
-          details: error.message,
-        };
-        return { ok: false, error: serviceError };
-      }
-
+    return { ok: true, data: data as TableAdminSelect };
+  } catch (error) {
+    // Handle unique constraint violation
+    if (error instanceof Error && (error as any).code === '23505') {
       const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to update table',
+        code: 'VALIDATION_ERROR',
+        message: 'Table number already exists for this cafe',
         details: error.message,
       };
       return { ok: false, error: serviceError };
     }
 
-    return { ok: true, data: data as TableAdminSelect };
-  } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update table',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -405,30 +361,76 @@ export async function softDeleteTableForCafe(cafeId: string, tableId: string): P
   try {
     const supabase = createClient();
 
-    const { error } = await supabase
-      .from('tables')
-      .update({
-        deleted_at: new Date().toISOString(),
-        is_active: false,
-      } as Database['public']['Tables']['tables']['Update'])
-      .eq('cafe_id', cafeId)
-      .eq('id', tableId)
-      .is('deleted_at', null);
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to soft delete table',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('tables')
+        .update({
+          deleted_at: new Date().toISOString(),
+          is_active: false,
+        } as Database['public']['Tables']['tables']['Update'])
+        .eq('cafe_id', cafeId)
+        .eq('id', tableId)
+        .is('deleted_at', null)
+        .select()
+        .single()
+    );
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to soft delete table',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Bulk soft delete tables for a cafe
+ */
+export async function bulkDeleteTables(cafeId: string, tableIds: string[]): Promise<ServiceResult<void>> {
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  if (!tableIds || tableIds.length === 0) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Table IDs are required',
+      details: null,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    await executeQuery(
+      supabase
+        .from('tables')
+        .update({
+          deleted_at: new Date().toISOString(),
+          is_active: false,
+        } as Database['public']['Tables']['tables']['Update'])
+        .eq('cafe_id', cafeId)
+        .in('id', tableIds)
+        .is('deleted_at', null)
+        .select()
+    );
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to bulk delete tables',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };

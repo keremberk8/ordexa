@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 
 // Zod schema for cafeId validation
 const CafeIdSchema = z.string().uuid('Invalid cafe ID format');
@@ -39,27 +40,20 @@ export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafePub
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('cafes')
-      .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
-      .eq('slug', slug)
-      .is('deleted_at', null)
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Cafe not found' : 'Failed to fetch cafe',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+        .eq('slug', slug)
+        .is('deleted_at', null)
+        .single()
+    );
 
     return { ok: true, data: data as CafePublicSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch cafe',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -86,27 +80,20 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('cafes')
-      .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
-      .eq('id', cafeId)
-      .is('deleted_at', null)
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Cafe not found' : 'Failed to fetch cafe',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+        .eq('id', cafeId)
+        .is('deleted_at', null)
+        .single()
+    );
 
     return { ok: true, data: data as CafePublicSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch cafe',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -135,53 +122,35 @@ export async function getCafeByIdOrSlug(identifier: string): Promise<ServiceResu
     const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
     const isUUID = uuidRegex.test(identifier);
 
-    let data, error;
+    let data;
 
     if (isUUID) {
-      // Query by UUID
       console.log('Querying cafe by UUID:', identifier);
-      const result = await supabase
-        .from('cafes')
-        .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
-        .eq('id', identifier)
-        .is('deleted_at', null)
-        .single();
-      data = result.data;
-      error = result.error;
+      data = await executeQuery(
+        supabase
+          .from('cafes')
+          .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+          .eq('id', identifier)
+          .is('deleted_at', null)
+          .single()
+      );
     } else {
-      // Query by slug
       console.log('Querying cafe by slug:', identifier);
-      const result = await supabase
-        .from('cafes')
-        .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
-        .eq('slug', identifier)
-        .is('deleted_at', null)
-        .single();
-      data = result.data;
-      error = result.error;
-    }
-
-    if (error) {
-      console.error('Supabase query error:', {
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        code: error.code,
-      });
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: isUUID ? 'Cafe not found by ID' : 'Cafe not found by slug',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
+      data = await executeQuery(
+        supabase
+          .from('cafes')
+          .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+          .eq('slug', identifier)
+          .is('deleted_at', null)
+          .single()
+      );
     }
 
     return { ok: true, data: data as CafePublicSelect };
   } catch (error) {
-    console.error('Unexpected error in getCafeByIdOrSlug:', error);
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: isUUID ? 'Cafe not found by ID' : 'Cafe not found by slug',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -225,35 +194,21 @@ export async function updateCafe(cafeId: string, updates: {
 
     console.log('Updating cafe with ID:', cafeId, 'Updates:', updates);
 
-    const { data, error } = await supabase
-      .from('cafes')
-      .update(updates)
-      .eq('id', cafeId)
-      .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
-      .single();
-
-    if (error) {
-      console.error('Supabase update error:', {
-        message: error.message,
-        details: error.details,
-        hint: error.hint,
-        code: error.code,
-      });
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to update cafe',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .update(updates)
+        .eq('id', cafeId)
+        .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
+        .single()
+    );
 
     console.log('Cafe updated successfully:', data);
     return { ok: true, data: data as CafePublicSelect };
   } catch (error) {
-    console.error('Unexpected error in updateCafe:', error);
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update cafe',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -288,47 +243,33 @@ export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNu
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('cafes')
-      .select('id')
-      .eq('slug', cafeSlug)
-      .is('deleted_at', null)
-      .single();
+    const cafeData = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('id')
+        .eq('slug', cafeSlug)
+        .is('deleted_at', null)
+        .single()
+    );
 
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Cafe not found' : 'Failed to fetch cafe',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const cafeId = cafeData.id;
 
-    const cafeId = data.id;
-
-    const { data: tableData, error: tableError } = await supabase
-      .from('tables')
-      .select('id, table_number, name, capacity, location, cafe_id')
-      .eq('cafe_id', cafeId)
-      .eq('table_number', tableNumber)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .single();
-
-    if (tableError) {
-      const serviceError: ServiceError = {
-        code: tableError.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: tableError.code === 'PGRST116' ? 'Table not found' : 'Failed to fetch table',
-        details: tableError.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const tableData = await executeQuery(
+      supabase
+        .from('tables')
+        .select('id, table_number, name, capacity, location, cafe_id')
+        .eq('cafe_id', cafeId)
+        .eq('table_number', tableNumber)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .single()
+    );
 
     return { ok: true, data: tableData as { id: string; table_number: string; name: string | null; capacity: number | null; location: string | null; cafe_id: string } };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch table',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };

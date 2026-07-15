@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 import { createCategorySchema, CreateCategoryInput } from '../validators/category.schema';
 
 // Zod schema for cafeId validation - temporarily disabled for testing
@@ -54,29 +55,22 @@ export async function getPublicCategoriesByCafe(cafeId: string): Promise<Service
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('categories')
-      .select('id, name, description, icon, color, sort_order')
-      .eq('cafe_id', cafeId)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch public categories',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('categories')
+        .select('id, name, description, icon, color, sort_order')
+        .eq('cafe_id', cafeId)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false })
+    );
 
     return { ok: true, data: data as CategoryPublicSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch public categories',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -105,19 +99,13 @@ export async function getCategoriesByCafe(cafeId: string): Promise<ServiceResult
     const supabase = createClient();
 
     // Check if cafe is paid
-    const { data: cafe, error: cafeError } = await supabase
-      .from('cafes')
-      .select('is_paid')
-      .eq('id', cafeId)
-      .single();
-
-    if (cafeError || !cafe) {
-      const error: ServiceError = {
-        code: 'NOT_FOUND',
-        message: 'Kafe bulunamadı',
-      };
-      return { ok: false, error };
-    }
+    const cafe = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('is_paid')
+        .eq('id', cafeId)
+        .single()
+    );
 
     if (!cafe.is_paid) {
       const error: ServiceError = {
@@ -127,27 +115,20 @@ export async function getCategoriesByCafe(cafeId: string): Promise<ServiceResult
       return { ok: false, error };
     }
 
-    const { data, error } = await supabase
-      .from('categories')
-      .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
-      .eq('cafe_id', cafeId)
-      .order('sort_order', { ascending: true })
-      .order('created_at', { ascending: false });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch categories',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('categories')
+        .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
+        .eq('cafe_id', cafeId)
+        .order('sort_order', { ascending: true })
+        .order('created_at', { ascending: false })
+    );
 
     return { ok: true, data: data as CategoryAdminSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch categories',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -190,34 +171,27 @@ export async function createCategoryForCafe(cafeId: string, input: unknown): Pro
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('categories')
-      .insert({
-        cafe_id: cafeId,
-        name: validatedInput.name,
-        description: validatedInput.description,
-        icon: validatedInput.icon,
-        color: validatedInput.color,
-        sort_order: validatedInput.sort_order,
-        is_active: validatedInput.is_active,
-      } as Database['public']['Tables']['categories']['Insert'])
-      .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to create category',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('categories')
+        .insert({
+          cafe_id: cafeId,
+          name: validatedInput.name,
+          description: validatedInput.description,
+          icon: validatedInput.icon,
+          color: validatedInput.color,
+          sort_order: validatedInput.sort_order,
+          is_active: validatedInput.is_active,
+        } as Database['public']['Tables']['categories']['Insert'])
+        .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
+        .single()
+    );
 
     return { ok: true, data: data as CategoryAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to create category',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -259,28 +233,21 @@ export async function updateCategoryForCafe(cafeId: string, categoryId: string, 
   try {
     const supabase = createClient();
 
-    const { data, error } = await supabase
-      .from('categories')
-      .update(input as Database['public']['Tables']['categories']['Update'])
-      .eq('cafe_id', cafeId)
-      .eq('id', categoryId)
-      .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
-      .single();
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to update category',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(
+      supabase
+        .from('categories')
+        .update(input as Database['public']['Tables']['categories']['Update'])
+        .eq('cafe_id', cafeId)
+        .eq('id', categoryId)
+        .select('id, name, description, icon, color, sort_order, is_active, deleted_at, created_at, updated_at')
+        .single()
+    );
 
     return { ok: true, data: data as CategoryAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update category',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -321,29 +288,24 @@ export async function softDeleteCategoryForCafe(cafeId: string, categoryId: stri
   try {
     const supabase = createClient();
 
-    const { error } = await supabase
-      .from('categories')
-      .update({
-        deleted_at: new Date().toISOString(),
-      } as Database['public']['Tables']['categories']['Update'])
-      .eq('cafe_id', cafeId)
-      .eq('id', categoryId)
-      .is('deleted_at', null);
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to soft delete category',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('categories')
+        .update({
+          deleted_at: new Date().toISOString(),
+        } as Database['public']['Tables']['categories']['Update'])
+        .eq('cafe_id', cafeId)
+        .eq('id', categoryId)
+        .is('deleted_at', null)
+        .select()
+        .single()
+    );
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to soft delete category',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -375,8 +337,58 @@ export async function createCategoriesBulkForCafe(cafeId: string, categories: st
     return { ok: true, data: createdCategories };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'An unexpected error occurred',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Bulk delete categories for a cafe
+ */
+export async function bulkDeleteCategories(cafeId: string, categoryIds: string[]): Promise<ServiceResult<void>> {
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  if (!categoryIds || categoryIds.length === 0) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Category IDs are required',
+      details: null,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    await executeQuery(
+      supabase
+        .from('categories')
+        .update({
+          deleted_at: new Date().toISOString(),
+        } as Database['public']['Tables']['categories']['Update'])
+        .eq('cafe_id', cafeId)
+        .in('id', categoryIds)
+        .is('deleted_at', null)
+        .select()
+    );
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to bulk delete categories',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };

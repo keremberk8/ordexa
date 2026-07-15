@@ -9,6 +9,7 @@ import {
   archiveOrderToHistory,
   updateMonthlyRevenue,
   getOrderHistoryByCafe,
+  bulkDeleteOrders,
   OrderAdminSelect
 } from '@/lib/db/services/orderService';
 import { 
@@ -49,6 +50,8 @@ function AdminOrdersContent() {
   const [activeTab, setActiveTab] = useState<'active' | 'history'>('active');
   const [orderHistory, setOrderHistory] = useState<any[]>([]);
   const [historyLoading, setHistoryLoading] = useState(false);
+  const [selectedOrders, setSelectedOrders] = useState<Set<string>>(new Set());
+  const [isDeletingBulk, setIsDeletingBulk] = useState(false);
 
   useEffect(() => {
     async function fetchData() {
@@ -213,6 +216,54 @@ function AdminOrdersContent() {
     setUpdatingOrderId(null);
     setPaymentModalOpen(false);
     setSelectedOrder(null);
+  };
+
+  const handleBulkDeleteOrders = async () => {
+    if (!cafeId) {
+      alert("Kafe ID bulunamadı");
+      return;
+    }
+
+    if (selectedOrders.size === 0) {
+      alert("Lütfen silmek için en az bir sipariş seçin");
+      return;
+    }
+
+    if (!confirm(`${selectedOrders.size} siparişi silmek istediğinizden emin misiniz?`)) return;
+
+    setIsDeletingBulk(true);
+    
+    // Optimistic UI: Remove selected orders from local state immediately
+    const selectedIdsArray = Array.from(selectedOrders);
+    setOrders(orders.filter(o => !selectedOrders.has(o.id)));
+    setSelectedOrders(new Set());
+
+    const result = await bulkDeleteOrders(cafeId, selectedIdsArray);
+    if (!result.ok) {
+      alert(result.error.message);
+      // Revert optimistic update on error
+      fetchData();
+    }
+
+    setIsDeletingBulk(false);
+  };
+
+  const toggleOrderSelection = (orderId: string) => {
+    const newSelected = new Set(selectedOrders);
+    if (newSelected.has(orderId)) {
+      newSelected.delete(orderId);
+    } else {
+      newSelected.add(orderId);
+    }
+    setSelectedOrders(newSelected);
+  };
+
+  const toggleAllOrders = () => {
+    if (selectedOrders.size === orders.length) {
+      setSelectedOrders(new Set());
+    } else {
+      setSelectedOrders(new Set(orders.map(o => o.id)));
+    }
   };
 
   const handlePrintReceipt = () => {
@@ -592,6 +643,18 @@ function AdminOrdersContent() {
           <h1 className="text-3xl font-bold">Canlı Mutfak Paneli</h1>
           <p className="text-muted-foreground">Toplam {orders.length} aktif sipariş</p>
         </div>
+        <div className="flex items-center gap-2">
+          {selectedOrders.size > 0 && (
+            <Button 
+              variant="destructive" 
+              onClick={handleBulkDeleteOrders}
+              disabled={isDeletingBulk}
+              className="bg-red-600 hover:bg-red-700 text-white"
+            >
+              {isDeletingBulk ? 'Siliniyor...' : `Seçilenleri Sil (${selectedOrders.size})`}
+            </Button>
+          )}
+        </div>
       </div>
 
       {orders.length === 0 ? (
@@ -605,14 +668,22 @@ function AdminOrdersContent() {
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
           {orders.map((order) => (
-            <Card key={order.id} className="overflow-hidden">
+            <Card key={order.id} className={`overflow-hidden ${selectedOrders.has(order.id) ? 'ring-2 ring-blue-500' : ''}`}>
               <CardHeader className={`${getStatusColor(order.status)} text-white`}>
                 <div className="flex items-center justify-between">
-                  <div>
-                    <CardTitle className="text-white">Sipariş #{order.order_number}</CardTitle>
-                    <CardDescription className="text-white/80">
-                      {new Date(order.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
-                    </CardDescription>
+                  <div className="flex items-center gap-3">
+                    <input
+                      type="checkbox"
+                      checked={selectedOrders.has(order.id)}
+                      onChange={() => toggleOrderSelection(order.id)}
+                      className="w-4 h-4 rounded border-gray-300 cursor-pointer"
+                    />
+                    <div>
+                      <CardTitle className="text-white">Sipariş #{order.order_number}</CardTitle>
+                      <CardDescription className="text-white/80">
+                        {new Date(order.created_at).toLocaleTimeString('tr-TR', { hour: '2-digit', minute: '2-digit' })}
+                      </CardDescription>
+                    </div>
                   </div>
                   <Badge className="bg-white text-black">
                     {order.status}

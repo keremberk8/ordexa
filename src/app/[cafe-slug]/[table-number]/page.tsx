@@ -1,7 +1,7 @@
 'use client';
 
 import { useState, useEffect, Suspense } from 'react';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, notFound } from 'next/navigation';
 import { useCategoriesClient } from '@/hooks/useCategories';
 import { useProductsClient } from '@/hooks/useProducts';
 import { useCartClient, CartItem } from '@/hooks/useCart';
@@ -151,87 +151,13 @@ function CafeMenuContent() {
         console.log('Fetching cafe with slug:', cafeSlug);
         const cafeResult = await getCafeByIdOrSlug(cafeSlug);
         
-        let finalCafe;
-        
-        // STRICT RULE: Only create cafe if database returns null/error
-        // NEVER overwrite existing database data with fallback values
         if (!cafeResult.ok || !cafeResult.data) {
-          console.log('Cafe not found in database, creating self-healing cafe:', cafeSlug);
-          
-          const { data: newCafe, error: createError } = await supabase
-            .from('cafes')
-            .insert({
-              name: cafeSlug.charAt(0).toUpperCase() + cafeSlug.slice(1),
-              slug: cafeSlug,
-              description: 'Otomatik oluşturulmuş kafe',
-              address: 'Adres Belirtilmedi',
-              logo_url: null,
-              cover_image_url: null,
-              currency: 'TRY',
-              tax_rate: 18.00,
-              is_active: true,
-              is_paid: true,
-              initial_password: '123456',
-              settings: {
-                theme: 'orange',
-                enableOnlineOrders: true,
-                is_waiter_call_active: true,
-                is_bill_request_active: true,
-                bill_request_type: 'both',
-                is_feedback_active: true,
-                show_product_images: true,
-                is_ordering_active: true,
-                show_tax: true,
-                working_hours: {
-                  monday: { open: '09:00', close: '22:00', is_closed: false },
-                  tuesday: { open: '09:00', close: '22:00', is_closed: false },
-                  wednesday: { open: '09:00', close: '22:00', is_closed: false },
-                  thursday: { open: '09:00', close: '22:00', is_closed: false },
-                  friday: { open: '09:00', close: '23:00', is_closed: false },
-                  saturday: { open: '10:00', close: '23:00', is_closed: false },
-                  sunday: { open: '10:00', close: '21:00', is_closed: false },
-                },
-              },
-            })
-            .select()
-            .single();
-          
-          if (createError || !newCafe) {
-            console.error('Failed to create self-healing cafe:', createError);
-            console.error('Error details:', JSON.stringify(createError, null, 2));
-            setError(`Kafe "${cafeSlug}" bulunamadı ve oluşturulamadı. Lütfen yönetici ile iletişime geçin.`);
-            setLoading(false);
-            return;
-          }
-          
-          finalCafe = newCafe;
-          console.log('Self-healing cafe created:', finalCafe);
-          
-          // Setup admin for the newly created cafe
-          try {
-            const setupResponse = await fetch('/api/auth/setup-admin', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ 
-                cafeId: finalCafe.id,
-                username: cafeSlug,
-                password: '123456'
-              })
-            });
-            
-            if (setupResponse.ok) {
-              console.log('Admin setup successful for cafe:', finalCafe.id);
-            } else {
-              console.error('Admin setup failed:', await setupResponse.text());
-            }
-          } catch (setupError) {
-            console.error('Error during admin setup:', setupError);
-          }
-        } else {
-          // Database data takes precedence - use existing cafe
-          finalCafe = cafeResult.data;
-          console.log('Cafe found in database:', finalCafe.slug, 'ID:', finalCafe.id);
+          console.error('Cafe not found:', cafeSlug);
+          return notFound();
         }
+        
+        const finalCafe = cafeResult.data;
+        console.log('Cafe found in database:', finalCafe.slug, 'ID:', finalCafe.id);
         
         setCafe(finalCafe);
         setCafeId(finalCafe.id);
@@ -245,50 +171,25 @@ function CafeMenuContent() {
         // MULTI-TENANT: Fetch table by cafe_id and table number for strict isolation
         const tableResult = await getTableByCafeSlugAndTableNumber(cafeSlug, tableNumber);
         
-        let finalTable;
-        
-        // STRICT RULE: Only create table if database returns null/error
-        // Ensure table belongs to the correct cafe (cafe_id isolation)
         if (!tableResult.ok || !tableResult.data) {
-          console.log('Table not found in database, creating self-healing table:', tableNumber, 'for cafe:', finalCafe.id);
-          
-          const { data: newTable, error: createTableError } = await supabase
-            .from('tables')
-            .insert({
-              cafe_id: finalCafe.id, // STRICT: Link to correct cafe
-              table_number: tableNumber,
-              name: `Masa ${tableNumber}`,
-              capacity: 4,
-              is_active: true,
-            })
-            .select()
-            .single();
-          
-          if (createTableError || !newTable) {
-            console.error('Failed to create self-healing table:', createTableError);
-            setError(`Masa ${tableNumber} oluşturulamadı. Lütfen yöneticiye başvurun.`);
-            setLoading(false);
-            return;
-          }
-          
-          finalTable = newTable;
-          console.log('Self-healing table created:', finalTable, 'for cafe:', finalCafe.id);
-        } else {
-          // Verify table belongs to correct cafe (multi-tenant isolation)
-          if (tableResult.data.cafe_id !== finalCafe.id) {
-            console.error('SECURITY ALERT: Table belongs to different cafe!', {
-              tableCafeId: tableResult.data.cafe_id,
-              expectedCafeId: finalCafe.id,
-              tableNumber: tableNumber
-            });
-            setError('Güvenlik hatası: Masa farklı bir kafeye ait.');
-            setLoading(false);
-            return;
-          }
-          
-          finalTable = tableResult.data;
-          console.log('Table found in database:', finalTable.table_number, 'for cafe:', finalCafe.id);
+          console.error('Table not found:', tableNumber, 'for cafe:', finalCafe.id);
+          return notFound();
         }
+        
+        // Verify table belongs to correct cafe (multi-tenant isolation)
+        if (tableResult.data.cafe_id !== finalCafe.id) {
+          console.error('SECURITY ALERT: Table belongs to different cafe!', {
+            tableCafeId: tableResult.data.cafe_id,
+            expectedCafeId: finalCafe.id,
+            tableNumber: tableNumber
+          });
+          setError('Güvenlik hatası: Masa farklı bir kafeye ait.');
+          setLoading(false);
+          return;
+        }
+        
+        const finalTable = tableResult.data;
+        console.log('Table found in database:', finalTable.table_number, 'for cafe:', finalCafe.id);
         
         setTable(finalTable);
         setTableId(finalTable.id);

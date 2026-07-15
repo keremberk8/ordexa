@@ -1,6 +1,7 @@
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 
 // Types
 type CafeRow = Database['public']['Tables']['cafes']['Row'];
@@ -54,72 +55,73 @@ export async function login(input: LoginInput): Promise<ServiceResult<LoginResul
   }
 
   // For cafe login, we need to find the cafe by slug (username)
-  const { data: cafe, error: cafeError } = await supabase
-    .from('cafes')
-    .select('id, slug, initial_password, is_paid')
-    .eq('slug', input.username)
-    .single();
+  try {
+    const cafe = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('id, slug, initial_password, is_paid')
+        .eq('slug', input.username)
+        .single()
+    );
 
-  if (cafeError || !cafe) {
-    console.error('Cafe lookup error:', cafeError);
-    const serviceError: ServiceError = {
-      code: 'INVALID_CREDENTIALS',
-      message: 'Geçersiz kullanıcı adı veya şifre',
-    };
-    return { ok: false, error: serviceError };
-  }
-
-  // Check if password matches initial password
-  if (input.password !== cafe.initial_password) {
-    console.error('Password mismatch');
-    const serviceError: ServiceError = {
-      code: 'INVALID_CREDENTIALS',
-      message: 'Geçersiz kullanıcı adı veya şifre',
-    };
-    return { ok: false, error: serviceError };
-  }
-
-  // Check if cafe is paid
-  if (!cafe.is_paid) {
-    const serviceError: ServiceError = {
-      code: 'PAYMENT_REQUIRED',
-      message: 'Lütfen ödeme yapın',
-    };
-    return { ok: false, error: serviceError };
-  }
-
-  // Find or create profile for this cafe
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('cafe_id', cafe.id)
-    .eq('role', 'cafe_admin')
-    .single();
-
-  if (profileError || !profile) {
-    console.log('Profile not found, creating new profile');
-    // Create profile if it doesn't exist
-    const { data: newProfile, error: createError } = await supabase
-      .from('profiles')
-      .insert({
-        id: crypto.randomUUID(),
-        email: `${cafe.slug}@cafe.local`,
-        cafe_id: cafe.id,
-        role: 'cafe_admin',
-        password: cafe.initial_password,
-        first_login: false,
-      })
-      .select()
-      .single();
-
-    if (createError || !newProfile) {
-      console.error('Profile creation error:', createError);
+    // Check if password matches initial password
+    if (input.password !== cafe.initial_password) {
       const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Profil oluşturulamadı',
-        details: createError?.message,
+        code: 'INVALID_CREDENTIALS',
+        message: 'Geçersiz kullanıcı adı veya şifre',
       };
       return { ok: false, error: serviceError };
+    }
+
+    // Check if cafe is paid
+    if (!cafe.is_paid) {
+      const serviceError: ServiceError = {
+        code: 'PAYMENT_REQUIRED',
+        message: 'Lütfen ödeme yapın',
+      };
+      return { ok: false, error: serviceError };
+    }
+
+    // Find or create profile for this cafe
+    let profile;
+    try {
+      profile = await executeQuery(
+        supabase
+          .from('profiles')
+          .select('*')
+          .eq('cafe_id', cafe.id)
+          .eq('role', 'cafe_admin')
+          .single()
+      );
+    } catch (error) {
+      console.log('Profile not found, creating new profile');
+      // Create profile if it doesn't exist
+      const newProfile = await executeQuery(
+        supabase
+          .from('profiles')
+          .insert({
+            id: crypto.randomUUID(),
+            email: `${cafe.slug}@cafe.local`,
+            cafe_id: cafe.id,
+            role: 'cafe_admin',
+            password: cafe.initial_password,
+            first_login: false,
+          })
+          .select()
+          .single()
+      );
+
+      return {
+        ok: true,
+        data: {
+          success: true,
+          role: 'cafe_admin',
+          cafeId: cafe.id,
+          cafeSlug: cafe.slug,
+          firstLogin: false,
+          profileId: newProfile.id,
+        },
+      };
     }
 
     return {
@@ -129,23 +131,19 @@ export async function login(input: LoginInput): Promise<ServiceResult<LoginResul
         role: 'cafe_admin',
         cafeId: cafe.id,
         cafeSlug: cafe.slug,
-        firstLogin: false,
-        profileId: newProfile.id,
+        firstLogin: profile.first_login,
+        profileId: profile.id,
       },
     };
+  } catch (error) {
+    console.error('Login error:', error);
+    const serviceError: ServiceError = {
+      code: 'INVALID_CREDENTIALS',
+      message: error instanceof Error ? error.message : 'Geçersiz kullanıcı adı veya şifre',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
   }
-
-  return {
-    ok: true,
-    data: {
-      success: true,
-      role: 'cafe_admin',
-      cafeId: cafe.id,
-      cafeSlug: cafe.slug,
-      firstLogin: profile.first_login,
-      profileId: profile.id,
-    },
-  };
 }
 
 /**
@@ -154,67 +152,60 @@ export async function login(input: LoginInput): Promise<ServiceResult<LoginResul
 export async function changePassword(input: ChangePasswordInput): Promise<ServiceResult<void>> {
   const supabase = createClient();
 
-  // Get current profile
-  const { data: profile, error: profileError } = await supabase
-    .from('profiles')
-    .select('*')
-    .eq('cafe_id', input.cafeId)
-    .eq('role', 'admin')
-    .single();
+  try {
+    // Get current profile
+    const profile = await executeQuery(
+      supabase
+        .from('profiles')
+        .select('*')
+        .eq('cafe_id', input.cafeId)
+        .eq('role', 'admin')
+        .single()
+    );
 
-  if (profileError || !profile) {
-    const serviceError: ServiceError = {
-      code: 'NOT_FOUND',
-      message: 'Profil bulunamadı',
-    };
-    return { ok: false, error: serviceError };
-  }
+    // Verify current password
+    if (profile.password !== input.currentPassword) {
+      const serviceError: ServiceError = {
+        code: 'INVALID_PASSWORD',
+        message: 'Mevcut şifre hatalı',
+      };
+      return { ok: false, error: serviceError };
+    }
 
-  // Verify current password
-  if (profile.password !== input.currentPassword) {
-    const serviceError: ServiceError = {
-      code: 'INVALID_PASSWORD',
-      message: 'Mevcut şifre hatalı',
-    };
-    return { ok: false, error: serviceError };
-  }
+    // Update password in profile
+    await executeQuery(
+      supabase
+        .from('profiles')
+        .update({
+          password: input.newPassword,
+          first_login: false,
+        })
+        .eq('id', profile.id)
+        .select()
+        .single()
+    );
 
-  // Update password in profile
-  const { error: updateError } = await supabase
-    .from('profiles')
-    .update({
-      password: input.newPassword,
-      first_login: false,
-    })
-    .eq('id', profile.id);
+    // Update cafe initial password as well
+    await executeQuery(
+      supabase
+        .from('cafes')
+        .update({
+          initial_password: input.newPassword,
+        })
+        .eq('id', input.cafeId)
+        .select()
+        .single()
+    );
 
-  if (updateError) {
-    const serviceError: ServiceError = {
-      code: 'DATABASE_ERROR',
-      message: 'Şifre güncellenemedi',
-      details: updateError.message,
-    };
-    return { ok: false, error: serviceError };
-  }
-
-  // Update cafe initial password as well
-  const { error: cafeUpdateError } = await supabase
-    .from('cafes')
-    .update({
-      initial_password: input.newPassword,
-    })
-    .eq('id', input.cafeId);
-
-  if (cafeUpdateError) {
+    return { ok: true, data: undefined };
+  } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: 'Kafe şifresi güncellenemedi',
-      details: cafeUpdateError.message,
+      message: error instanceof Error ? error.message : 'Şifre güncellenemedi',
+      details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
-
-  return { ok: true, data: undefined };
 }
 
 /**
@@ -223,21 +214,23 @@ export async function changePassword(input: ChangePasswordInput): Promise<Servic
 export async function getAllCafes(): Promise<ServiceResult<CafeRow[]>> {
   const supabase = createClient();
 
-  const { data, error } = await supabase
-    .from('cafes')
-    .select('*')
-    .order('created_at', { ascending: false });
+  try {
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('*')
+        .order('created_at', { ascending: false })
+    );
 
-  if (error) {
+    return { ok: true, data: data || [] };
+  } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: 'Kafeler getirilemedi',
-      details: error.message,
+      message: error instanceof Error ? error.message : 'Kafeler getirilemedi',
+      details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
-
-  return { ok: true, data: data || [] };
 }
 
 /**
@@ -246,27 +239,29 @@ export async function getAllCafes(): Promise<ServiceResult<CafeRow[]>> {
 export async function createCafe(input: CreateCafeInput): Promise<ServiceResult<CafeRow>> {
   const supabase = createClient();
 
-  const { data, error } = await supabase
-    .from('cafes')
-    .insert({
-      slug: input.slug,
-      name: input.name,
-      initial_password: input.initialPassword,
-      is_paid: true,
-    })
-    .select()
-    .single();
+  try {
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .insert({
+          slug: input.slug,
+          name: input.name,
+          initial_password: input.initialPassword,
+          is_paid: true,
+        })
+        .select()
+        .single()
+    );
 
-  if (error) {
+    return { ok: true, data };
+  } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: 'Kafe oluşturulamadı',
-      details: error.message,
+      message: error instanceof Error ? error.message : 'Kafe oluşturulamadı',
+      details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
-
-  return { ok: true, data };
 }
 
 /**
@@ -275,21 +270,52 @@ export async function createCafe(input: CreateCafeInput): Promise<ServiceResult<
 export async function toggleCafeStatus(cafeId: string, isActive: boolean): Promise<ServiceResult<void>> {
   const supabase = createClient();
 
-  const { error } = await supabase
-    .from('cafes')
-    .update({ is_active: isActive })
-    .eq('id', cafeId);
+  try {
+    await executeQuery(
+      supabase
+        .from('cafes')
+        .update({ is_active: isActive })
+        .eq('id', cafeId)
+        .select()
+        .single()
+    );
 
-  if (error) {
+    return { ok: true, data: undefined };
+  } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: 'Kafe durumu güncellenemedi',
-      details: error.message,
+      message: error instanceof Error ? error.message : 'Kafe durumu güncellenemedi',
+      details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
+}
 
-  return { ok: true, data: undefined };
+/**
+ * Delete a cafe (soft delete)
+ */
+export async function deleteCafe(cafeId: string): Promise<ServiceResult<void>> {
+  const supabase = createClient();
+
+  try {
+    await executeQuery(
+      supabase
+        .from('cafes')
+        .update({ deleted_at: new Date().toISOString() })
+        .eq('id', cafeId)
+        .select()
+        .single()
+    );
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Kafe silinemedi',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
 }
 
 /**
@@ -298,19 +324,54 @@ export async function toggleCafeStatus(cafeId: string, isActive: boolean): Promi
 export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafeRow>> {
   const supabase = createClient();
 
-  const { data, error } = await supabase
-    .from('cafes')
-    .select('*')
-    .eq('slug', slug)
-    .single();
+  try {
+    const data = await executeQuery(
+      supabase
+        .from('cafes')
+        .select('*')
+        .eq('slug', slug)
+        .single()
+    );
 
-  if (error) {
+    return { ok: true, data };
+  } catch (error) {
     const serviceError: ServiceError = {
       code: 'NOT_FOUND',
-      message: 'Kafe bulunamadı',
+      message: error instanceof Error ? error.message : 'Kafe bulunamadı',
+      details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
+}
 
-  return { ok: true, data };
+/**
+ * Create cafe and link profile via RPC
+ * @param userId - The user ID from Supabase auth
+ * @param cafeName - The name of the cafe to create
+ * @returns ServiceResult with cafe ID or error
+ */
+export async function createCafeAndLinkProfile(
+  userId: string,
+  cafeName: string
+): Promise<ServiceResult<string>> {
+  const supabase = createClient();
+
+  try {
+    const data = await executeQuery(
+      supabase.rpc('create_cafe_and_link_profile', {
+        p_user_id: userId,
+        p_cafe_name: cafeName,
+      })
+    );
+
+    // RPC returns the cafe_id
+    return { ok: true, data: data as string };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to create cafe and link profile',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
 }

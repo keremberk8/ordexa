@@ -11,6 +11,7 @@ import {
   createCategoryForCafe, 
   updateCategoryForCafe,
   softDeleteCategoryForCafe,
+  bulkDeleteCategories,
   CategoryAdminSelect,
   UpdateCategoryInput 
 } from '@/lib/db/services/categoryService';
@@ -136,6 +137,8 @@ function AdminMenuContent() {
   });
   const [selectedProducts, setSelectedProducts] = useState<Set<string>>(new Set());
   const [isDeletingBulk, setIsDeletingBulk] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<Set<string>>(new Set());
+  const [isDeletingCategoriesBulk, setIsDeletingCategoriesBulk] = useState(false);
 
   const fetchData = async () => {
     if (!cafeId) {
@@ -472,6 +475,54 @@ function AdminMenuContent() {
       setSelectedProducts(new Set());
     } else {
       setSelectedProducts(new Set(products.map(p => p.id)));
+    }
+  };
+
+  const handleBulkDeleteCategories = async () => {
+    if (!cafeId) {
+      alert("Cafe ID bulunamadı");
+      return;
+    }
+
+    if (selectedCategories.size === 0) {
+      alert("Lütfen silmek için en az bir kategori seçin");
+      return;
+    }
+
+    if (!confirm(`${selectedCategories.size} kategoriyi silmek istediğinizden emin misiniz?`)) return;
+
+    setIsDeletingCategoriesBulk(true);
+    
+    // Optimistic UI: Remove selected categories from local state immediately
+    const selectedIdsArray = Array.from(selectedCategories);
+    setCategories(categories.filter(c => !selectedCategories.has(c.id)));
+    setSelectedCategories(new Set());
+
+    const result = await bulkDeleteCategories(cafeId, selectedIdsArray);
+    if (!result.ok) {
+      alert(result.error.message);
+      // Revert optimistic update on error
+      fetchData();
+    }
+
+    setIsDeletingCategoriesBulk(false);
+  };
+
+  const toggleCategorySelection = (categoryId: string) => {
+    const newSelected = new Set(selectedCategories);
+    if (newSelected.has(categoryId)) {
+      newSelected.delete(categoryId);
+    } else {
+      newSelected.add(categoryId);
+    }
+    setSelectedCategories(newSelected);
+  };
+
+  const toggleAllCategories = () => {
+    if (selectedCategories.size === categories.length) {
+      setSelectedCategories(new Set());
+    } else {
+      setSelectedCategories(new Set(categories.map(c => c.id)));
     }
   };
 
@@ -1039,8 +1090,24 @@ function AdminMenuContent() {
 
           <Card style={{ backgroundColor: '#ffffff', borderRadius: '12px', boxShadow: '0 1px 3px rgba(0,0,0,0.1)' }}>
             <CardHeader style={{ borderBottom: '1px solid #e5e7eb', paddingBottom: '16px' }}>
-              <CardTitle style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Kategoriler</CardTitle>
-              <CardDescription style={{ color: '#64748b' }}>Toplam {categories.length} kategori</CardDescription>
+              <div className="flex justify-between items-center">
+                <div>
+                  <CardTitle style={{ fontSize: '18px', fontWeight: 'bold', color: '#1e293b' }}>Kategoriler</CardTitle>
+                  <CardDescription style={{ color: '#64748b' }}>Toplam {categories.length} kategori</CardDescription>
+                </div>
+                <div className="flex items-center gap-2">
+                  {selectedCategories.size > 0 && (
+                    <Button 
+                      variant="destructive" 
+                      onClick={handleBulkDeleteCategories}
+                      disabled={isDeletingCategoriesBulk}
+                      className="bg-red-600 hover:bg-red-700 text-white"
+                    >
+                      {isDeletingCategoriesBulk ? 'Siliniyor...' : `Seçilenleri Sil (${selectedCategories.size})`}
+                    </Button>
+                  )}
+                </div>
+              </div>
             </CardHeader>
             <CardContent style={{ padding: '24px' }}>
               {categories.length === 0 ? (
@@ -1056,6 +1123,16 @@ function AdminMenuContent() {
                 <Table>
                   <TableHeader>
                     <TableRow style={{ backgroundColor: '#f8fafc' }}>
+                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>
+                        <label className="flex items-center gap-2 cursor-pointer">
+                          <input
+                            type="checkbox"
+                            checked={selectedCategories.size === categories.length && categories.length > 0}
+                            onChange={toggleAllCategories}
+                            className="w-4 h-4 rounded border-gray-300"
+                          />
+                        </label>
+                      </TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İsim</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İkon</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>Renk</TableHead>
@@ -1066,7 +1143,15 @@ function AdminMenuContent() {
                   </TableHeader>
                   <TableBody>
                     {categories.map((category) => (
-                      <TableRow key={category.id} style={{ borderBottom: '1px solid #e5e7eb' }}>
+                      <TableRow key={category.id} style={{ borderBottom: '1px solid #e5e7eb', backgroundColor: selectedCategories.has(category.id) ? '#f0f9ff' : 'transparent' }}>
+                        <TableCell>
+                          <input
+                            type="checkbox"
+                            checked={selectedCategories.has(category.id)}
+                            onChange={() => toggleCategorySelection(category.id)}
+                            className="w-4 h-4 rounded border-gray-300 cursor-pointer"
+                          />
+                        </TableCell>
                         <TableCell className="font-medium" style={{ color: '#1e293b' }}>{category.name}</TableCell>
                         <TableCell>{category.icon}</TableCell>
                         <TableCell>

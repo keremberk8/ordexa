@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { createClient } from '@/lib/supabase/client';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
+import { executeQuery } from './base';
 import {
   ORDER_STATUSES,
   PAYMENT_STATUSES,
@@ -208,56 +209,42 @@ export async function getOrdersByCafe(cafeId: string, excludeCancelledCompleted:
         updated_at,
         completed_at
       `)
-      .eq('cafe_id', cafeId);
+      .eq('cafe_id', cafeId)
+      .is('deleted_at', null);
 
     // Add filter to exclude cancelled and completed orders if requested
     if (excludeCancelledCompleted) {
       query = query.not('status', 'in', '("cancelled","completed")');
     }
 
-    const { data, error } = await query.order('created_at', { ascending: false });
-
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch orders',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const data = await executeQuery(query.order('created_at', { ascending: false }));
 
     // Fetch order items separately for each order
     const ordersWithItems = await Promise.all(
-      (data || []).map(async (order) => {
+      data.map(async (order) => {
         try {
-          const { data: itemsData, error: itemsError } = await supabase
-            .from('order_items')
-            .select(`
-              id,
-              product_id,
-              quantity,
-              unit_price,
-              total_price,
-              special_instructions,
-              status,
-              product_department,
-              products!inner (
+          const itemsData = await executeQuery(
+            supabase
+              .from('order_items')
+              .select(`
                 id,
-                name,
-                department
-              )
-            `)
-            .eq('order_id', order.id);
+                product_id,
+                quantity,
+                unit_price,
+                total_price,
+                special_instructions,
+                status,
+                product_department,
+                products!inner (
+                  id,
+                  name,
+                  department
+                )
+              `)
+              .eq('order_id', order.id)
+          );
 
-          if (itemsError) {
-            console.error('Error fetching order items:', itemsError);
-            return {
-              ...order,
-              items: [],
-            };
-          }
-
-          const items = (itemsData || []).map((item: any) => ({
+          const items = itemsData.map((item: any) => ({
             id: item.id,
             product_id: item.product_id,
             quantity: item.quantity,
@@ -286,8 +273,8 @@ export async function getOrdersByCafe(cafeId: string, excludeCancelledCompleted:
     return { ok: true, data: ordersWithItems as OrderAdminSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch orders',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -355,20 +342,11 @@ export async function getOrderByIdForCafe(cafeId: string, orderId: string): Prom
       .is('deleted_at', null)
       .single();
 
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Order not found' : 'Failed to fetch order',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
-
     return { ok: true, data: data as unknown as OrderAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch order',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -499,20 +477,11 @@ export async function updateOrderStatusForCafe(
       `)
       .single();
 
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to update order status',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
-
     return { ok: true, data: data as OrderAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update order status',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -599,20 +568,11 @@ export async function updatePaymentStatusForCafe(
       `)
       .single();
 
-    if (error) {
-      const serviceError: ServiceError = {
-        code: error.code === 'PGRST116' ? 'NOT_FOUND' : 'DATABASE_ERROR',
-        message: error.code === 'PGRST116' ? 'Order not found' : 'Failed to update payment status',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
-
     return { ok: true, data: data as OrderAdminSelect };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update payment status',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -749,20 +709,11 @@ export async function getTableOpenOrdersByCafe(
       .is('deleted_at', null)
       .order('created_at', { ascending: false });
 
-    if (error) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch table open orders',
-        details: error.message,
-      };
-      return { ok: false, error: serviceError };
-    }
-
     return { ok: true, data: data as OrderAdminSelect[] };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to fetch table open orders',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -792,51 +743,37 @@ export async function getTablesWithOccupancyByCafe(cafeId: string): Promise<Serv
     const supabase = createClient();
 
     // Get all tables for the cafe
-    const { data: tables, error: tablesError } = await supabase
-      .from('tables')
-      .select('id, table_number, name, capacity')
-      .eq('cafe_id', cafeId)
-      .eq('is_active', true)
-      .is('deleted_at', null)
-      .order('table_number', { ascending: true });
-
-    if (tablesError) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch tables',
-        details: tablesError.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const tables = await executeQuery(
+      supabase
+        .from('tables')
+        .select('id, table_number, name, capacity')
+        .eq('cafe_id', cafeId)
+        .eq('is_active', true)
+        .is('deleted_at', null)
+        .order('table_number', { ascending: true })
+    );
 
     // Get all open orders for the cafe
-    const { data: openOrders, error: ordersError } = await supabase
-      .from('orders')
-      .select('table_id')
-      .eq('cafe_id', cafeId)
-      .in('status', [ORDER_STATUSES.PENDING, ORDER_STATUSES.PREPARING, ORDER_STATUSES.READY, ORDER_STATUSES.SERVED])
-      .neq('payment_status', PAYMENT_STATUSES.PAID)
-      .is('deleted_at', null);
-
-    if (ordersError) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch open orders',
-        details: ordersError.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    const openOrders = await executeQuery(
+      supabase
+        .from('orders')
+        .select('table_id')
+        .eq('cafe_id', cafeId)
+        .in('status', [ORDER_STATUSES.PENDING, ORDER_STATUSES.PREPARING, ORDER_STATUSES.READY, ORDER_STATUSES.SERVED])
+        .neq('payment_status', PAYMENT_STATUSES.PAID)
+        .is('deleted_at', null)
+    );
 
     // Count open orders per table
     const orderCountByTable: Record<string, number> = {};
-    (openOrders || []).forEach((order) => {
+    openOrders.forEach((order) => {
       if (order.table_id) {
         orderCountByTable[order.table_id] = (orderCountByTable[order.table_id] || 0) + 1;
       }
     });
 
     // Combine tables with occupancy data
-    const tablesWithOccupancy: TableWithOccupancy[] = (tables || []).map((table) => ({
+    const tablesWithOccupancy: TableWithOccupancy[] = tables.map((table) => ({
       id: table.id,
       table_number: table.table_number,
       name: table.name,
@@ -952,7 +889,8 @@ export async function createOrder(input: CreateOrderInput): Promise<ServiceResul
     const { data: orderCount } = await supabase
       .from('orders')
       .select('id', { count: 'exact', head: true })
-      .eq('cafe_id', input.cafeId);
+      .eq('cafe_id', input.cafeId)
+      .is('deleted_at', null);
     
     const cafeOrderCount = orderCount?.length || 0;
     const orderNumber = `ORD-${input.cafeId.substring(0, 8)}-${String(cafeOrderCount + 1).padStart(4, '0')}`;
@@ -1233,21 +1171,20 @@ export async function updateMonthlyRevenue(cafeId: string, orderAmount: number):
     const month = now.getMonth() + 1; // 1-12
 
     // Check if monthly record exists
-    const { data: existingRecord, error: fetchError } = await supabase
-      .from('monthly_revenue')
-      .select('*')
-      .eq('cafe_id', cafeId)
-      .eq('year', year)
-      .eq('month', month)
-      .single();
-
-    if (fetchError && fetchError.code !== 'PGRST116') {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to fetch monthly revenue',
-        details: fetchError.message,
-      };
-      return { ok: false, error: serviceError };
+    let existingRecord;
+    try {
+      existingRecord = await executeQuery(
+        supabase
+          .from('monthly_revenue')
+          .select('*')
+          .eq('cafe_id', cafeId)
+          .eq('year', year)
+          .eq('month', month)
+          .single()
+      );
+    } catch (error) {
+      // Record doesn't exist, will create new one
+      existingRecord = null;
     }
 
     if (existingRecord) {
@@ -1256,52 +1193,42 @@ export async function updateMonthlyRevenue(cafeId: string, orderAmount: number):
       const newTotalOrders = existingRecord.total_orders + 1;
       const newAverageOrderValue = newTotalRevenue / newTotalOrders;
 
-      const { error: updateError } = await supabase
-        .from('monthly_revenue')
-        .update({
-          total_revenue: newTotalRevenue,
-          total_orders: newTotalOrders,
-          average_order_value: newAverageOrderValue,
-          updated_at: new Date().toISOString(),
-        })
-        .eq('id', existingRecord.id);
-
-      if (updateError) {
-        const serviceError: ServiceError = {
-          code: 'DATABASE_ERROR',
-          message: 'Failed to update monthly revenue',
-          details: updateError.message,
-        };
-        return { ok: false, error: serviceError };
-      }
+      await executeQuery(
+        supabase
+          .from('monthly_revenue')
+          .update({
+            total_revenue: newTotalRevenue,
+            total_orders: newTotalOrders,
+            average_order_value: newAverageOrderValue,
+            updated_at: new Date().toISOString(),
+          })
+          .eq('id', existingRecord.id)
+          .select()
+          .single()
+      );
     } else {
       // Create new record
-      const { error: insertError } = await supabase
-        .from('monthly_revenue')
-        .insert({
-          cafe_id: cafeId,
-          year: year,
-          month: month,
-          total_revenue: orderAmount,
-          total_orders: 1,
-          average_order_value: orderAmount,
-        });
-
-      if (insertError) {
-        const serviceError: ServiceError = {
-          code: 'DATABASE_ERROR',
-          message: 'Failed to create monthly revenue record',
-          details: insertError.message,
-        };
-        return { ok: false, error: serviceError };
-      }
+      await executeQuery(
+        supabase
+          .from('monthly_revenue')
+          .insert({
+            cafe_id: cafeId,
+            year: year,
+            month: month,
+            total_revenue: orderAmount,
+            total_orders: 1,
+            average_order_value: orderAmount,
+          })
+          .select()
+          .single()
+      );
     }
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to update monthly revenue',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -1316,26 +1243,20 @@ export async function archiveOrderToHistory(orderId: string, status: string, pay
     const supabase = createClient();
 
     // Fetch order with items
-    const { data: order, error: fetchError } = await supabase
-      .from('orders')
-      .select(`
-        *,
-        order_items (
+    const order = await executeQuery(
+      supabase
+        .from('orders')
+        .select(`
           *,
-          products (name)
-        )
-      `)
-      .eq('id', orderId)
-      .single();
-
-    if (fetchError || !order) {
-      const serviceError: ServiceError = {
-        code: 'NOT_FOUND',
-        message: 'Order not found',
-        details: fetchError?.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+          order_items (
+            *,
+            products (name)
+          )
+        `)
+        .eq('id', orderId)
+        .is('deleted_at', null)
+        .single()
+    );
 
     // Create history record
     const historyData = {
@@ -1347,49 +1268,85 @@ export async function archiveOrderToHistory(orderId: string, status: string, pay
       completed_at: new Date().toISOString(),
     };
 
-    const { error: historyError } = await supabase
-      .from('order_history')
-      .insert(historyData);
-
-    if (historyError) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to archive order',
-        details: historyError.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('order_history')
+        .insert(historyData)
+        .select()
+        .single()
+    );
 
     // Delete order items
-    const { error: deleteItemsError } = await supabase
-      .from('order_items')
-      .delete()
-      .eq('order_id', orderId);
-
-    if (deleteItemsError) {
-      console.error('Failed to delete order items:', deleteItemsError);
-    }
+    await executeQuery(
+      supabase
+        .from('order_items')
+        .delete()
+        .eq('order_id', orderId)
+    );
 
     // Delete order
-    const { error: deleteOrderError } = await supabase
-      .from('orders')
-      .delete()
-      .eq('id', orderId);
-
-    if (deleteOrderError) {
-      const serviceError: ServiceError = {
-        code: 'DATABASE_ERROR',
-        message: 'Failed to delete order',
-        details: deleteOrderError.message,
-      };
-      return { ok: false, error: serviceError };
-    }
+    await executeQuery(
+      supabase
+        .from('orders')
+        .delete()
+        .eq('id', orderId)
+    );
 
     return { ok: true, data: undefined };
   } catch (error) {
     const serviceError: ServiceError = {
-      code: 'UNKNOWN_ERROR',
-      message: 'An unexpected error occurred',
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to archive order',
+      details: error instanceof Error ? error.message : String(error),
+    };
+    return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Bulk soft delete orders for a cafe
+ */
+export async function bulkDeleteOrders(cafeId: string, orderIds: string[]): Promise<ServiceResult<void>> {
+  const cafeIdValidation = CafeIdSchema.safeParse(cafeId);
+  
+  if (!cafeIdValidation.success) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Invalid cafe ID format',
+      details: cafeIdValidation.error.errors,
+    };
+    return { ok: false, error };
+  }
+
+  if (!orderIds || orderIds.length === 0) {
+    const error: ServiceError = {
+      code: 'VALIDATION_ERROR',
+      message: 'Order IDs are required',
+      details: null,
+    };
+    return { ok: false, error };
+  }
+
+  try {
+    const supabase = createClient();
+
+    await executeQuery(
+      supabase
+        .from('orders')
+        .update({
+          deleted_at: new Date().toISOString(),
+        })
+        .eq('cafe_id', cafeId)
+        .in('id', orderIds)
+        .is('deleted_at', null)
+        .select()
+    );
+
+    return { ok: true, data: undefined };
+  } catch (error) {
+    const serviceError: ServiceError = {
+      code: 'DATABASE_ERROR',
+      message: error instanceof Error ? error.message : 'Failed to bulk delete orders',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };

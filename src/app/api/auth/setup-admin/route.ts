@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { createClient } from '@/lib/supabase/client';
+import { executeQuery } from '@/lib/db/services/base';
 
 /**
  * Ensure admin profile exists for the given cafe
@@ -10,12 +11,20 @@ async function ensureAdminProfile(cafeId: string, email = 'admin@admin.com', pas
   
   try {
     // Check if admin profile already exists for this cafe
-    const { data: existingProfile } = await supabase
-      .from('profiles')
-      .select('id')
-      .eq('cafe_id', cafeId)
-      .eq('email', email)
-      .single();
+    let existingProfile;
+    try {
+      existingProfile = await executeQuery(
+        supabase
+          .from('profiles')
+          .select('id')
+          .eq('cafe_id', cafeId)
+          .eq('email', email)
+          .single()
+      );
+    } catch (error) {
+      // Profile doesn't exist, will create new one
+      existingProfile = null;
+    }
 
     if (existingProfile) {
       return { 
@@ -26,36 +35,32 @@ async function ensureAdminProfile(cafeId: string, email = 'admin@admin.com', pas
     }
 
     // Create admin profile using the custom authentication system
-    const { data: newProfile, error: createError } = await supabase
-      .from('profiles')
-      .insert({
-        id: crypto.randomUUID(),
-        email: email,
-        full_name: 'Admin',
-        role: 'admin',
-        cafe_id: cafeId,
-        password: password,
-        is_active: true,
-        first_login: false
-      })
-      .select()
-      .single();
-
-    if (createError) {
-      console.error('Error creating admin profile:', createError);
-      throw new Error(`Admin profili oluşturulamadı: ${createError.message}`);
-    }
+    const newProfile = await executeQuery(
+      supabase
+        .from('profiles')
+        .insert({
+          id: crypto.randomUUID(),
+          email: email,
+          full_name: 'Admin',
+          role: 'admin',
+          cafe_id: cafeId,
+          password: password,
+          is_active: true,
+          first_login: false
+        })
+        .select()
+        .single()
+    );
 
     // Update cafe initial_password to match admin password
-    const { error: cafeUpdateError } = await supabase
-      .from('cafes')
-      .update({ initial_password: password })
-      .eq('id', cafeId);
-
-    if (cafeUpdateError) {
-      console.error('Error updating cafe password:', cafeUpdateError);
-      // Don't fail the request, just log the error
-    }
+    await executeQuery(
+      supabase
+        .from('cafes')
+        .update({ initial_password: password })
+        .eq('id', cafeId)
+        .select()
+        .single()
+    );
 
     return { 
       success: true, 
