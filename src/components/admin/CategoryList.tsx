@@ -48,20 +48,8 @@ export function CategoryList({ cafeId }: CategoryListProps) {
                 )}
               </div>
               <div className="flex items-center gap-2">
-                {category.color && (
-                  <div
-                    className="w-4 h-4 rounded-full"
-                    style={{ backgroundColor: category.color }}
-                  />
-                )}
-                <span
-                  className={`text-xs px-2 py-1 rounded ${
-                    category.is_active
-                      ? 'bg-green-100 text-green-800'
-                      : 'bg-gray-100 text-gray-800'
-                  }`}
-                >
-                  {category.is_active ? 'Active' : 'Inactive'}
+                <span className="text-xs px-2 py-1 rounded bg-green-100 text-green-800">
+                  Aktif
                 </span>
               </div>
             </div>

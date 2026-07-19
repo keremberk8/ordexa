@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { getProductsByCategory, getProductsByCafe } from '@/lib/db/services/productService';
+import { getPublicProductsByCafe, getProductsByCafe } from '@/lib/db/services/productService';
 import type { ProductPublicSelect } from '@/lib/db/services/productService';
 
 type UseProductsResult = {
@@ -10,7 +10,7 @@ type UseProductsResult = {
   error: string | null;
 };
 
-export function useProducts(cafeId: string, categoryId: string | null): UseProductsResult {
+export function useProducts(branchId: string, categoryId: string | null): UseProductsResult {
   const [products, setProducts] = useState<ProductPublicSelect[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
@@ -25,28 +25,26 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
       try {
         let result;
         
-        // If categoryId is null, fetch all products for the cafe
+        // If categoryId is null, fetch all products for the branch
         if (!categoryId) {
-          result = await getProductsByCafe(cafeId);
+          result = await getProductsByCafe(branchId);
         } else {
-          result = await getProductsByCategory(cafeId, categoryId);
+          result = await getPublicProductsByCafe(branchId, categoryId);
         }
 
         if (!isMounted) return;
 
         if (!result.ok) {
           console.error('Product service error:', result.error);
-          // FALLBACK: Return empty array instead of error to prevent UI crash
           setProducts([]);
-          setError(null); // Don't show error to user
+          setError(null);
           return;
         }
 
         if (!Array.isArray(result.data)) {
           console.error('Unexpected products response:', result.data);
-          // FALLBACK: Return empty array instead of error to prevent UI crash
           setProducts([]);
-          setError(null); // Don't show error to user
+          setError(null);
           return;
         }
 
@@ -54,9 +52,8 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
       } catch (err: unknown) {
         if (!isMounted) return;
         console.error('Unknown error while fetching products:', err);
-        // FALLBACK: Return empty array instead of error to prevent UI crash
         setProducts([]);
-        setError(null); // Don't show error to user
+        setError(null);
       } finally {
         if (isMounted) {
           setLoading(false);
@@ -64,10 +61,10 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
       }
     }
 
-    if (!cafeId) {
+    if (!branchId) {
       setProducts([]);
       setLoading(false);
-      setError('Kafe bilgisi bulunamadı.');
+      setError('Şube bilgisi bulunamadı.');
       return;
     }
 
@@ -76,7 +73,7 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
     return () => {
       isMounted = false;
     };
-  }, [cafeId, categoryId]);
+  }, [branchId, categoryId]);
 
   return {
     products,
@@ -86,9 +83,9 @@ export function useProducts(cafeId: string, categoryId: string | null): UseProdu
 }
 
 // Client-side only hook
-export function useProductsClient(cafeId: string, categoryId: string | null): UseProductsResult {
+export function useProductsClient(branchId: string, categoryId: string | null): UseProductsResult {
   if (typeof window === 'undefined') {
     return { products: [], loading: true, error: null };
   }
-  return useProducts(cafeId, categoryId);
+  return useProducts(branchId, categoryId);
 }

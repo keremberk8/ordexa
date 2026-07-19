@@ -12,7 +12,7 @@ import { motion, AnimatePresence } from 'framer-motion';
 function WaiterContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   
   const [serviceCalls, setServiceCalls] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
@@ -27,7 +27,7 @@ function WaiterContent() {
   };
 
   useEffect(() => {
-    if (!cafeId) {
+    if (!branchId) {
       router.push('/admin/login');
       return;
     }
@@ -39,7 +39,7 @@ function WaiterContent() {
       const { data, error } = await supabase
         .from('service_calls')
         .select('*, tables(table_number, name)')
-        .eq('cafe_id', cafeId)
+        .eq('branch_id', branchId)
         .in('status', ['pending', 'active'])
         .order('created_at', { ascending: false });
 
@@ -56,7 +56,7 @@ function WaiterContent() {
       const { data, error } = await supabase
         .from('tables')
         .select('*')
-        .eq('cafe_id', cafeId)
+        .eq('branch_id', branchId)
         .eq('is_active', true)
         .order('table_number', { ascending: true });
 
@@ -72,7 +72,7 @@ function WaiterContent() {
       const { data, error } = await supabase
         .from('orders')
         .select('*, tables(table_number, name), order_items(*, products(name))')
-        .eq('cafe_id', cafeId)
+        .eq('branch_id', branchId)
         .in('status', ['pending', 'preparing', 'ready'])
         .order('created_at', { ascending: false });
 
@@ -96,7 +96,7 @@ function WaiterContent() {
           event: '*',
           schema: 'public',
           table: 'service_calls',
-          filter: `cafe_id=eq.${cafeId}`,
+          filter: `branch_id=eq.${branchId}`,
         },
         (payload) => {
           if (payload.eventType === 'INSERT') {
@@ -124,7 +124,7 @@ function WaiterContent() {
           event: '*',
           schema: 'public',
           table: 'orders',
-          filter: `cafe_id=eq.${cafeId}`,
+          filter: `branch_id=eq.${branchId}`,
         },
         () => {
           fetchActiveOrders();
@@ -136,16 +136,16 @@ function WaiterContent() {
       supabase.removeChannel(serviceCallsChannel);
       supabase.removeChannel(ordersChannel);
     };
-  }, [cafeId, router]);
+  }, [branchId, router]);
 
   const updateServiceCallStatus = async (callId: string, status: 'active' | 'resolved') => {
     const supabase = createClient();
+    const mappedStatus = status === 'resolved' ? 'completed' : 'active';
     await supabase
       .from('service_calls')
       .update({ 
-        status,
-        ...(status === 'active' ? { acknowledged_at: new Date().toISOString() } : {}),
-        ...(status === 'resolved' ? { completed_at: new Date().toISOString() } : {}),
+        status: mappedStatus,
+        updated_at: new Date().toISOString()
       })
       .eq('id', callId);
   };
@@ -226,13 +226,13 @@ function WaiterContent() {
           <div className="flex gap-2">
             <Button
               variant="outline"
-              onClick={() => router.push(`/admin/menu?cafe_id=${cafeId}`)}
+              onClick={() => router.push(`/admin/menu?branch_id=${branchId}`)}
             >
               📋 Menü
             </Button>
             <Button
               variant="outline"
-              onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+              onClick={() => router.push(`/admin/orders?branch_id=${branchId}`)}
             >
               📋 Siparişler
             </Button>

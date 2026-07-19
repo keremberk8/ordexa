@@ -34,7 +34,7 @@ export const dynamic = 'force-dynamic';
 function AdminOrdersContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   const [orders, setOrders] = useState<OrderAdminSelect[]>([]);
   const [tables, setTables] = useState<TableAdminSelect[]>([]);
   const [loading, setLoading] = useState(true);
@@ -53,49 +53,49 @@ function AdminOrdersContent() {
   const [selectedOrders, setSelectedOrders] = useState<Set<string>>(new Set());
   const [isDeletingBulk, setIsDeletingBulk] = useState(false);
 
-  useEffect(() => {
-    async function fetchData() {
-      if (!cafeId) {
-        setLoading(false);
-        setError("Kafe bilgisi bulunamadı");
-        return;
-      }
-
-      setLoading(true);
-      
-      const [ordersResult, tablesResult, ratingResult] = await Promise.all([
-        getOrdersByCafe(cafeId),
-        getTablesByCafe(cafeId),
-        getAverageRating(cafeId),
-      ]);
-      
-      if (ordersResult.ok) {
-        setOrders(ordersResult.data);
-      } else {
-        setError(`${ordersResult.error.message}`);
-      }
-      
-      if (tablesResult.ok) {
-        setTables(tablesResult.data);
-      }
-      
-      if (ratingResult.ok) {
-        setAverageRating(ratingResult.data);
-      }
-      
+  const fetchData = React.useCallback(async () => {
+    if (!branchId) {
       setLoading(false);
+      setError("Kafe bilgisi bulunamadı");
+      return;
     }
 
+    setLoading(true);
+    
+    const [ordersResult, tablesResult, ratingResult] = await Promise.all([
+      getOrdersByCafe(branchId),
+      getTablesByCafe(branchId),
+      getAverageRating(branchId),
+    ]);
+    
+    if (ordersResult.ok) {
+      setOrders(ordersResult.data);
+    } else {
+      setError(`${ordersResult.error.message}`);
+    }
+    
+    if (tablesResult.ok) {
+      setTables(tablesResult.data);
+    }
+    
+    if (ratingResult.ok) {
+      setAverageRating(ratingResult.data);
+    }
+    
+    setLoading(false);
+  }, [branchId]);
+
+  useEffect(() => {
     fetchData();
-  }, [cafeId]);
+  }, [fetchData]);
 
   // Fetch order history when tab changes to history
   useEffect(() => {
     async function fetchHistory() {
-      if (!cafeId || activeTab !== 'history') return;
+      if (!branchId || activeTab !== 'history') return;
 
       setHistoryLoading(true);
-      const historyResult = await getOrderHistoryByCafe(cafeId, 100);
+      const historyResult = await getOrderHistoryByCafe(branchId, 100);
       if (historyResult.ok) {
         setOrderHistory(historyResult.data);
       }
@@ -103,7 +103,7 @@ function AdminOrdersContent() {
     }
 
     fetchHistory();
-  }, [cafeId, activeTab]);
+  }, [branchId, activeTab]);
 
   // Calculate daily product sales
   const dailyProductSales = React.useMemo(() => {
@@ -136,13 +136,13 @@ function AdminOrdersContent() {
 
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
 
     setUpdatingOrderId(orderId);
-    const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
+    const result = await updateOrderStatusForCafe(branchId, orderId, { status: newStatus });
 
     if (result.ok) {
       // If order is cancelled, archive to history and remove from active list
@@ -166,7 +166,7 @@ function AdminOrdersContent() {
   };
 
   const handleTableChange = async () => {
-    if (!cafeId || !selectedOrder || !newTableId) {
+    if (!branchId || !selectedOrder || !newTableId) {
       alert("Eksik bilgi");
       return;
     }
@@ -179,7 +179,7 @@ function AdminOrdersContent() {
   };
 
   const handlePayment = async () => {
-    if (!cafeId || !selectedOrder) {
+    if (!branchId || !selectedOrder) {
       alert("Eksik bilgi");
       return;
     }
@@ -187,14 +187,14 @@ function AdminOrdersContent() {
     setUpdatingOrderId(selectedOrder.id);
 
     // Update payment status and complete order
-    const result = await updatePaymentStatusForCafe(cafeId, selectedOrder.id, {
+    const result = await updatePaymentStatusForCafe(branchId, selectedOrder.id, {
       payment_status: PAYMENT_STATUSES.PAID,
       payment_method: paymentMethod,
     });
 
     if (result.ok) {
       // Also update order status to completed
-      const statusResult = await updateOrderStatusForCafe(cafeId, selectedOrder.id, {
+      const statusResult = await updateOrderStatusForCafe(branchId, selectedOrder.id, {
         status: ORDER_STATUSES.COMPLETED,
       });
 
@@ -203,7 +203,7 @@ function AdminOrdersContent() {
         await archiveOrderToHistory(selectedOrder.id, ORDER_STATUSES.COMPLETED, paymentMethod, PAYMENT_STATUSES.PAID);
 
         // Update monthly revenue
-        await updateMonthlyRevenue(cafeId, selectedOrder.final_amount);
+        await updateMonthlyRevenue(branchId, selectedOrder.final_amount);
 
         // Remove completed order from active orders list
         setOrders(orders.filter(order => order.id !== selectedOrder.id));
@@ -219,7 +219,7 @@ function AdminOrdersContent() {
   };
 
   const handleBulkDeleteOrders = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe ID bulunamadı");
       return;
     }
@@ -238,7 +238,7 @@ function AdminOrdersContent() {
     setOrders(orders.filter(o => !selectedOrders.has(o.id)));
     setSelectedOrders(new Set());
 
-    const result = await bulkDeleteOrders(cafeId, selectedIdsArray);
+    const result = await bulkDeleteOrders(branchId, selectedIdsArray);
     if (!result.ok) {
       alert(result.error.message);
       // Revert optimistic update on error
@@ -403,7 +403,7 @@ function AdminOrdersContent() {
     }
   };
 
-  if (!cafeId) {
+  if (!branchId) {
     return (
       <div className="container mx-auto px-4 py-8">
         <Card className="max-w-md mx-auto">
@@ -901,35 +901,35 @@ function AdminOrdersContent() {
   <div className="fixed bottom-0 left-0 right-0 bg-white border-t shadow-lg md:hidden z-50">
     <div className="flex justify-around py-3">
       <button
-        onClick={() => router.push(`/admin/orders?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/orders?branch_id=${branchId}`)}
         className="flex flex-col items-center gap-1 text-sm text-primary"
       >
         <span className="text-xl">📋</span>
         <span>Siparişler</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/tables?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/tables?branch_id=${branchId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">🪑</span>
         <span>Masalar</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/kitchen?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/kitchen?branch_id=${branchId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">🍳</span>
         <span>Mutfak</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/bar?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/bar?branch_id=${branchId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">🍺</span>
         <span>Bar</span>
       </button>
       <button
-        onClick={() => router.push(`/admin/analytics?cafe_id=${cafeId}`)}
+        onClick={() => router.push(`/admin/analytics?branch_id=${branchId}`)}
         className="flex flex-col items-center gap-1 text-sm"
       >
         <span className="text-xl">📊</span>

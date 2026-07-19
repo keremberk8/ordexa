@@ -5,7 +5,8 @@ import { ServiceResult, ServiceError } from '../types';
 type CampaignRow = Database['public']['Tables']['campaigns']['Row'];
 
 export interface CreateCampaignInput {
-  cafeId: string;
+  cafeId?: string; // support legacy key name
+  branchId?: string;
   title: string;
   description?: string | null;
   image_url?: string | null;
@@ -33,15 +34,15 @@ export interface UpdateCampaignInput {
 }
 
 /**
- * Get campaigns for a cafe
+ * Get campaigns for a branch
  */
-export async function getCampaignsByCafe(cafeId: string): Promise<ServiceResult<CampaignRow[]>> {
+export async function getCampaignsByCafe(branchId: string): Promise<ServiceResult<CampaignRow[]>> {
   const supabase = createClient();
 
   const { data, error } = await supabase
     .from('campaigns')
     .select('*')
-    .eq('cafe_id', cafeId)
+    .eq('branch_id', branchId)
     .order('sort_order', { ascending: true })
     .order('created_at', { ascending: false });
 
@@ -62,19 +63,23 @@ export async function getCampaignsByCafe(cafeId: string): Promise<ServiceResult<
  */
 export async function createCampaign(input: CreateCampaignInput): Promise<ServiceResult<CampaignRow>> {
   const supabase = createClient();
+  const targetBranchId = input.branchId || input.cafeId;
+
+  if (!targetBranchId) {
+    return {
+      ok: false,
+      error: { code: 'VALIDATION_ERROR', message: 'Branch ID is required' }
+    };
+  }
 
   const { data, error } = await supabase
     .from('campaigns')
     .insert({
-      cafe_id: input.cafeId,
+      branch_id: targetBranchId,
       title: input.title,
       description: input.description || null,
       image_url: input.image_url || null,
-      icon: input.icon || '🎉',
       is_active: input.is_active !== undefined ? input.is_active : true,
-      sort_order: input.sort_order || 0,
-      // @ts-ignore - products field exists in DB but not in types yet
-      products: input.products || [],
     })
     .select()
     .single();
@@ -117,7 +122,7 @@ export async function updateCampaign(campaignId: string, input: UpdateCampaignIn
 }
 
 /**
- * Delete a campaign (soft delete by setting is_active to false)
+ * Delete a campaign
  */
 export async function deleteCampaign(campaignId: string): Promise<ServiceResult<void>> {
   const supabase = createClient();

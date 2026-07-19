@@ -2,7 +2,7 @@
 
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
-import { getAllCafes, createCafe, toggleCafeStatus, deleteCafe, CreateCafeInput } from '@/lib/db/services/authService';
+import { getAllBranches, createBranch, toggleBranchStatus, deleteBranch, CreateBranchInput } from '@/lib/db/services/branchService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -15,13 +15,13 @@ export const dynamic = 'force-dynamic';
 
 function SuperAdminContent() {
   const router = useRouter();
-  const [cafes, setCafes] = useState<any[]>([]);
+  const [branches, setBranches] = useState<any[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [dialogOpen, setDialogOpen] = useState(false);
-  const [selectedCafes, setSelectedCafes] = useState<string[]>([]);
+  const [selectedBranches, setSelectedBranches] = useState<string[]>([]);
   
-  const [cafeForm, setCafeForm] = useState({
+  const [branchForm, setBranchForm] = useState({
     slug: '',
     name: '',
     initialPassword: '123456',
@@ -30,15 +30,15 @@ function SuperAdminContent() {
   const [creating, setCreating] = useState(false);
 
   useEffect(() => {
-    fetchCafes();
+    fetchBranches();
   }, []);
 
-  const fetchCafes = async () => {
+  const fetchBranches = async () => {
     setLoading(true);
-    const result = await getAllCafes();
+    const result = await getAllBranches();
     
     if (result.ok) {
-      setCafes(result.data);
+      setBranches(result.data);
     } else {
       setError(result.error.message);
     }
@@ -46,23 +46,23 @@ function SuperAdminContent() {
     setLoading(false);
   };
 
-  const handleCreateCafe = async (e: React.FormEvent) => {
+  const handleCreateBranch = async (e: React.FormEvent) => {
     e.preventDefault();
     setCreating(true);
     setError(null);
 
-    const input: CreateCafeInput = {
-      slug: cafeForm.slug,
-      name: cafeForm.name,
-      initialPassword: cafeForm.initialPassword,
+    const input: CreateBranchInput = {
+      slug: branchForm.slug,
+      name: branchForm.name,
+      initialPassword: branchForm.initialPassword,
     };
 
-    const result = await createCafe(input);
+    const result = await createBranch(input);
 
     if (result.ok) {
-      setCafeForm({ slug: '', name: '', initialPassword: '123456' });
+      setBranchForm({ slug: '', name: '', initialPassword: '123456' });
       setDialogOpen(false);
-      fetchCafes();
+      fetchBranches();
     } else {
       setError(result.error.message);
     }
@@ -70,48 +70,48 @@ function SuperAdminContent() {
     setCreating(false);
   };
 
-  const handleImpersonate = (cafeId: string, cafeSlug: string) => {
-    router.push(`/admin/orders?cafe_id=${cafeId}`);
+  const handleImpersonate = (branchId: string, branchSlug: string) => {
+    router.push(`/admin/orders?branch_id=${branchId}`);
   };
 
-  const handleToggleStatus = async (cafeId: string, currentStatus: boolean) => {
-    const result = await toggleCafeStatus(cafeId, !currentStatus);
+  const handleToggleStatus = async (branchId: string, currentStatus: boolean) => {
+    const result = await toggleBranchStatus(branchId, !currentStatus);
     if (result.ok) {
-      // Refresh cafes list
-      fetchCafes();
+      // Refresh branches list
+      fetchBranches();
     } else {
       setError(result.error.message);
     }
   };
 
-  const handleDeleteCafe = async (cafeId: string, cafeName: string) => {
-    if (!confirm(`"${cafeName}" kafesini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
+  const handleDeleteBranch = async (branchId: string, branchName: string) => {
+    if (!confirm(`"${branchName}" şubesini silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
       return;
     }
 
-    const result = await deleteCafe(cafeId);
+    const result = await deleteBranch(branchId);
     if (result.ok) {
-      fetchCafes();
+      fetchBranches();
     } else {
       setError(result.error.message);
     }
   };
 
   const handleBulkDelete = async () => {
-    if (selectedCafes.length === 0) {
-      alert('Lütfen silmek için en az bir kafe seçin.');
+    if (selectedBranches.length === 0) {
+      alert('Lütfen silmek için en az bir şube seçin.');
       return;
     }
 
-    if (!confirm(`${selectedCafes.length} kafeyi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
+    if (!confirm(`${selectedBranches.length} şubeyi silmek istediğinizden emin misiniz? Bu işlem geri alınamaz.`)) {
       return;
     }
 
     let successCount = 0;
     let errorCount = 0;
 
-    for (const cafeId of selectedCafes) {
-      const result = await deleteCafe(cafeId);
+    for (const branchId of selectedBranches) {
+      const result = await deleteBranch(branchId);
       if (result.ok) {
         successCount++;
       } else {
@@ -119,11 +119,11 @@ function SuperAdminContent() {
       }
     }
 
-    setSelectedCafes([]);
-    fetchCafes();
+    setSelectedBranches([]);
+    fetchBranches();
 
     if (errorCount > 0) {
-      setError(`${successCount} kafe başarıyla silindi, ${errorCount} kafe silinemedi.`);
+      setError(`${successCount} şube başarıyla silindi, ${errorCount} şube silinemedi.`);
     }
   };
 
@@ -152,21 +152,21 @@ function SuperAdminContent() {
                   Sisteme yeni bir kafe ekleyin
                 </DialogDescription>
               </DialogHeader>
-              <form onSubmit={handleCreateCafe} className="space-y-4">
+              <form onSubmit={handleCreateBranch} className="space-y-4">
                 <div>
-                  <Label>Kafe Slug (Kullanıcı Adı)</Label>
+                  <Label>Şube Slug (Kullanıcı Adı)</Label>
                   <Input
-                    value={cafeForm.slug}
-                    onChange={(e) => setCafeForm({ ...cafeForm, slug: e.target.value })}
+                    value={branchForm.slug}
+                    onChange={(e) => setBranchForm({ ...branchForm, slug: e.target.value })}
                     required
                     placeholder="Örn: kafe-adi"
                   />
                 </div>
                 <div>
-                  <Label>Kafe Adı</Label>
+                  <Label>Şube Adı</Label>
                   <Input
-                    value={cafeForm.name}
-                    onChange={(e) => setCafeForm({ ...cafeForm, name: e.target.value })}
+                    value={branchForm.name}
+                    onChange={(e) => setBranchForm({ ...branchForm, name: e.target.value })}
                     required
                     placeholder="Örn: Lezzet Durağı"
                   />
@@ -174,8 +174,8 @@ function SuperAdminContent() {
                 <div>
                   <Label>İlk Şifre</Label>
                   <Input
-                    value={cafeForm.initialPassword}
-                    onChange={(e) => setCafeForm({ ...cafeForm, initialPassword: e.target.value })}
+                    value={branchForm.initialPassword}
+                    onChange={(e) => setBranchForm({ ...branchForm, initialPassword: e.target.value })}
                     required
                     placeholder="Varsayılan: 123456"
                   />
@@ -203,12 +203,12 @@ function SuperAdminContent() {
         <CardHeader>
           <div className="flex items-center justify-between">
             <div>
-              <CardTitle>Kafeler</CardTitle>
-              <CardDescription>Toplam {cafes.length} kafe</CardDescription>
+              <CardTitle>Şubeler</CardTitle>
+              <CardDescription>Toplam {branches.length} şube</CardDescription>
             </div>
-            {selectedCafes.length > 0 && (
+            {selectedBranches.length > 0 && (
               <Button variant="destructive" onClick={handleBulkDelete}>
-                🗑️ {selectedCafes.length} Kafe Sil
+                🗑️ {selectedBranches.length} Şube Sil
               </Button>
             )}
           </div>
@@ -216,9 +216,9 @@ function SuperAdminContent() {
         <CardContent>
           {loading ? (
             <div className="text-center py-8">Yükleniyor...</div>
-          ) : cafes.length === 0 ? (
+          ) : branches.length === 0 ? (
             <div className="text-center py-8 text-muted-foreground">
-              Henüz kafe eklenmedi
+              Henüz şube eklenmedi
             </div>
           ) : (
             <Table>
@@ -230,12 +230,12 @@ function SuperAdminContent() {
                       className="rounded"
                       onChange={(e) => {
                         const checked = e.target.checked;
-                        const selectedIds = checked ? cafes.map(c => c.id) : [];
-                        setSelectedCafes(selectedIds);
+                        const selectedIds = checked ? branches.map(c => c.id) : [];
+                        setSelectedBranches(selectedIds);
                       }}
                     />
                   </TableHead>
-                  <TableHead>Kafe Adı</TableHead>
+                  <TableHead>Şube Adı</TableHead>
                   <TableHead>Slug</TableHead>
                   <TableHead>Durum</TableHead>
                   <TableHead>Ödeme</TableHead>
@@ -244,50 +244,50 @@ function SuperAdminContent() {
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {cafes.map((cafe) => (
-                  <TableRow key={cafe.id}>
+                {branches.map((branch) => (
+                  <TableRow key={branch.id}>
                     <TableCell>
                       <input
                         type="checkbox"
                         className="rounded"
-                        checked={selectedCafes.includes(cafe.id)}
+                        checked={selectedBranches.includes(branch.id)}
                         onChange={(e) => {
                           if (e.target.checked) {
-                            setSelectedCafes([...selectedCafes, cafe.id]);
+                            setSelectedBranches([...selectedBranches, branch.id]);
                           } else {
-                            setSelectedCafes(selectedCafes.filter(id => id !== cafe.id));
+                            setSelectedBranches(selectedBranches.filter(id => id !== branch.id));
                           }
                         }}
                       />
                     </TableCell>
-                    <TableCell className="font-medium">{cafe.name}</TableCell>
-                    <TableCell>{cafe.slug}</TableCell>
+                    <TableCell className="font-medium">{branch.name}</TableCell>
+                    <TableCell>{branch.slug}</TableCell>
                     <TableCell>
-                      <Badge variant={cafe.is_active ? 'default' : 'secondary'}>
-                        {cafe.is_active ? 'Aktif' : 'Pasif'}
+                      <Badge variant={branch.is_active ? 'default' : 'secondary'}>
+                        {branch.is_active ? 'Aktif' : 'Pasif'}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      <Badge variant={cafe.is_paid ? 'default' : 'destructive'}>
-                        {cafe.is_paid ? 'Ödendi' : 'Bekliyor'}
+                      <Badge variant={branch.is_paid ? 'default' : 'destructive'}>
+                        {branch.is_paid ? 'Ödendi' : 'Bekliyor'}
                       </Badge>
                     </TableCell>
                     <TableCell>
-                      {new Date(cafe.created_at).toLocaleDateString('tr-TR')}
+                      {new Date(branch.created_at).toLocaleDateString('tr-TR')}
                     </TableCell>
                     <TableCell>
                       <div className="flex gap-2 flex-wrap">
                         <Button
                           size="sm"
-                          variant={cafe.is_active ? 'destructive' : 'default'}
-                          onClick={() => handleToggleStatus(cafe.id, cafe.is_active)}
+                          variant={branch.is_active ? 'destructive' : 'default'}
+                          onClick={() => handleToggleStatus(branch.id, branch.is_active)}
                         >
-                          {cafe.is_active ? 'Pasif Yap' : 'Aktif Yap'}
+                          {branch.is_active ? 'Pasif Yap' : 'Aktif Yap'}
                         </Button>
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => router.push(`/admin/settings?cafe_id=${cafe.id}`)}
+                          onClick={() => router.push(`/admin/settings?branch_id=${branch.id}`)}
                           className="gap-1"
                         >
                           ⚙️ Ayarlar
@@ -295,14 +295,14 @@ function SuperAdminContent() {
                         <Button
                           size="sm"
                           variant="outline"
-                          onClick={() => router.push(`/admin/menu?cafe_id=${cafe.id}`)}
+                          onClick={() => router.push(`/admin/menu?branch_id=${branch.id}`)}
                           className="gap-1"
                         >
                           📋 Menü
                         </Button>
                         <Button
                           size="sm"
-                          onClick={() => handleImpersonate(cafe.id, cafe.slug)}
+                          onClick={() => handleImpersonate(branch.id, branch.slug)}
                           className="gap-1"
                         >
                           👁️ Denetle
@@ -310,7 +310,7 @@ function SuperAdminContent() {
                         <Button
                           size="sm"
                           variant="destructive"
-                          onClick={() => handleDeleteCafe(cafe.id, cafe.name)}
+                          onClick={() => handleDeleteBranch(branch.id, branch.name)}
                         >
                           🗑️ Sil
                         </Button>

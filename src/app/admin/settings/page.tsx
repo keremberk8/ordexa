@@ -3,7 +3,7 @@
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams, useRouter } from 'next/navigation';
 import { getCafeById, updateCafe, getCafeByIdOrSlug } from '@/lib/db/services/cafeService';
-import { cleanupAllTestData } from './cleanup';
+import { cleanupDatabaseData } from './cleanup';
 import { createClient } from '@/lib/supabase/client';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -13,14 +13,14 @@ import { Switch } from '@/components/ui/switch';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { motion, AnimatePresence } from 'framer-motion';
-import type { CafeSettings } from '@/types/cafe';
+import type { BranchSettings } from '@/types/cafe';
 
 export const dynamic = 'force-dynamic';
 
 function SettingsContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -63,14 +63,14 @@ function SettingsContent() {
   // Autosave with debounce
   useEffect(() => {
     const timeoutId = setTimeout(async () => {
-      if (!cafeId || loading) return;
+      if (!branchId || loading) return;
       
       setSaveStatus('saving');
       
       try {
         const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-        if (!uuidRegex.test(cafeId)) {
-          console.error('Invalid cafeId format for update:', cafeId);
+        if (!uuidRegex.test(branchId)) {
+          console.error('Invalid branchId format for update:', branchId);
           setSaveStatus('error');
           return;
         }
@@ -132,13 +132,13 @@ function SettingsContent() {
               }
             },
             welcomeMessage: settings.welcomeMessage,
-          } as CafeSettings
+          } as BranchSettings
         };
 
-        console.log('DATABASE-FOCUSED: Saving settings to database for cafe:', cafeId);
+        console.log('DATABASE-FOCUSED: Saving settings to database for branch:', branchId);
         
         // STRICT: Database write must succeed before considering save successful
-        const result = await updateCafe(cafeId, cafeSettings as any);
+        const result = await updateCafe(branchId, cafeSettings as any);
         
         if (result.ok) {
           // Only update save status after successful database write
@@ -158,7 +158,7 @@ function SettingsContent() {
     }, 1500); // 1.5 second debounce
 
     return () => clearTimeout(timeoutId);
-  }, [settings, cafeId, loading]);
+  }, [settings, branchId, loading]);
 
   useEffect(() => {
     async function fetchData() {
@@ -168,32 +168,37 @@ function SettingsContent() {
         const supabase = createClient();
         
         // Hard coded cafe fetch with fallback mechanism - BYPASS auth session if missing
-        let finalCafeId: string | null = cafeId || null;
+        let finalBranchId: string | null = branchId || null;
         
+        // Try to get from auth session first
         // Try to get from auth session first
         const { data: sessionData } = await supabase.auth.getSession();
         if (sessionData?.session?.user) {
-          // 1. Önce profili dene
-          let { data: profile } = await supabase.from('profiles').select('cafe_id').eq('id', sessionData.session.user.id).single();
-          if (profile?.cafe_id) {
-            finalCafeId = profile.cafe_id;
+          // Get branch memberships
+          const { data: memberships } = await supabase
+            .from('branch_memberships')
+            .select('branch_id')
+            .eq('profile_id', sessionData.session.user.id)
+            .limit(1);
+          if (memberships && memberships.length > 0) {
+            finalBranchId = memberships[0].branch_id;
           }
         }
 
-        // 2. O da yoksa veritabanındaki EN ÜSTTEKİ KAFEYİ getir (Sistem kesinlikle kilitlenmesin!)
-        if (!finalCafeId) {
-          const { data: anyCafe } = await supabase.from('cafes').select('id, slug').limit(1);
+        // 2. O da yoksa veritabanındaki EN ÜSTTEKİ ŞUBEYİ getir
+        if (!finalBranchId) {
+          const { data: anyCafe } = await supabase.from('branches').select('id, slug').limit(1);
           if (anyCafe && anyCafe.length > 0) {
-            finalCafeId = anyCafe[0].id;
+            finalBranchId = anyCafe[0].id;
           }
         }
         
-        // Bulunan garanti cafe bilgisiyle state'i doldur ve localStorage'a kesin olarak yaz!
-        if (finalCafeId) {
-          console.log('Fetching cafe with ID:', finalCafeId);
-          const { data: finalCafe } = await supabase.from('cafes').select('*').eq('id', finalCafeId).single();
+        // Bulunan garanti şube bilgisiyle state'i doldur ve localStorage'a kesin olarak yaz!
+        if (finalBranchId) {
+          console.log('Fetching branch with ID:', finalBranchId);
+          const { data: finalCafe } = await supabase.from('branches').select('*').eq('id', finalBranchId).single();
           if (finalCafe) {
-            const cafeSettings = finalCafe.settings as CafeSettings || {};
+            const cafeSettings = finalCafe.settings as BranchSettings || {};
             const defaultWorkingHours = {
               monday: { open: '09:00', close: '22:00', isClosed: false },
               tuesday: { open: '09:00', close: '22:00', isClosed: false },
@@ -268,7 +273,7 @@ function SettingsContent() {
             });
             localStorage.setItem('cafeSlug', finalCafe.slug);
           } else {
-            console.error('Cafe not found with ID:', finalCafeId);
+            console.error('Branch not found with ID:', finalBranchId);
             setError("Kafe bulunamadı");
           }
         } else {
@@ -283,10 +288,10 @@ function SettingsContent() {
     }
 
     fetchData();
-  }, [cafeId]);
+  }, [branchId]);
 
   const handleCleanup = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
@@ -298,13 +303,11 @@ function SettingsContent() {
     setSaving(true);
     
     try {
-      const result = await cleanupAllTestData(cafeId);
-      
-      if (result.orders.ok && result.serviceCalls.ok) {
+      const result = await cleanupDatabaseData();
+      if (result.success) {
         alert("Eski veriler başarıyla temizlendi!");
       } else {
-        alert("Temizleme sırasında hata oluştu: " + 
-          (result.orders.error || result.serviceCalls.error || 'Bilinmeyen hata'));
+        alert("Temizleme sırasında hata oluştu");
       }
     } catch (err) {
       alert("Temizleme hatası: " + (err instanceof Error ? err.message : 'Bilinmeyen hata'));

@@ -25,15 +25,15 @@ function HistoryContent() {
   useEffect(() => {
     async function fetchData() {
       try {
-        // Get cafe ID from URL params or localStorage
+        // Get branch ID from URL params or localStorage
         const urlParams = new URLSearchParams(window.location.search);
-        const cafeIdParam = urlParams.get('cafe_id');
+        const branchIdParam = urlParams.get('branch_id');
         
-        if (cafeIdParam) {
-          setCafeId(cafeIdParam);
+        if (branchIdParam) {
+          setCafeId(branchIdParam);
           setLoading(true);
           
-          const result = await getOrderHistoryByCafe(cafeIdParam, 50);
+          const result = await getOrderHistoryByCafe(branchIdParam, 50);
           
           if (result.ok) {
             // Filter orders for this table only

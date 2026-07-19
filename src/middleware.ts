@@ -1,35 +1,40 @@
 import { NextResponse } from 'next/server';
 import type { NextRequest } from 'next/server';
+import { updateSession } from '@/lib/supabase/middleware';
 
-export function middleware(request: NextRequest) {
-  const url = request.nextUrl.clone();
+export async function middleware(request: NextRequest) {
+  const { user, response } = await updateSession(request);
   const pathname = request.nextUrl.pathname;
-  
-  // 1. EĞER BİR MÜŞTERİ QR LİNKİYSE (/[cafe-slug]/[table-number]) ASLA VE ASLA AUTH KONTROLÜ YAPMA
+  const url = request.nextUrl.clone();
+
+  // 1. If it's a customer route or order route, do not require auth
   const pathParts = pathname.split('/').filter(Boolean);
   
-  // Eğer url iki parçadan oluşuyorsa (Örn: /piccolo-mondo/masa-4) ve ilk parça admin/login değilse direkt geçsin
-  if (pathParts.length === 2 && pathParts[0] !== 'admin' && pathParts[0] !== 'login') {
-    return NextResponse.next();
+  // Exclude old QR route format: /[cafe-slug]/[table-number]
+  if (pathParts.length === 2 && pathParts[0] !== 'admin' && pathParts[0] !== 'login' && pathParts[0] !== 'order') {
+    return response;
   }
 
-  // Ayrıca /order-status rotasını da muaf tut (müşteri sipariş durumunu görebilsin)
-  if (pathname === '/order-status') {
-    return NextResponse.next();
+  // Exclude new QR token route: /order/[publicToken]
+  if (pathname.startsWith('/order/') || pathname === '/order-status') {
+    return response;
   }
 
-  // 2. Sadece ve sadece admin sayfalarında auth kontrolü yap
+  // 2. Admin Route Protection
   if (pathname.startsWith('/admin') && pathname !== '/admin/login') {
-    const authCookie = request.cookies.get('auth-token');
-    
-    if (!authCookie) {
-      // Eğer kullanıcı giriş yapmadıysa, güvenli rotayı admin/login yap ve yönlendir
+    if (!user) {
       url.pathname = '/admin/login';
       return NextResponse.redirect(url);
     }
   }
-  
-  return NextResponse.next();
+
+  // If logged in admin visits login page, redirect to orders
+  if (pathname === '/admin/login' && user) {
+    url.pathname = '/admin/orders';
+    return NextResponse.redirect(url);
+  }
+
+  return response;
 }
 
 export const config = {

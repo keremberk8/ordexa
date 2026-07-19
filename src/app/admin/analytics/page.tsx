@@ -2,7 +2,7 @@
 
 import React, { useEffect, useState, Suspense } from 'react';
 import { useSearchParams } from 'next/navigation';
-import { getProductsByCafeForAdmin } from '@/lib/db/services/productService';
+import { getProductsByCafe } from '@/lib/db/services/productService';
 import { getOrdersByCafe, getMonthlyRevenueByCafe } from '@/lib/db/services/orderService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,7 +33,7 @@ interface AnalyticsData {
 
 function AnalyticsContent() {
   const searchParams = useSearchParams();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   
   const [analytics, setAnalytics] = useState<AnalyticsData | null>(null);
   const [monthlyRevenue, setMonthlyRevenue] = useState<any[]>([]);
@@ -41,7 +41,7 @@ function AnalyticsContent() {
   const [error, setError] = useState<string | null>(null);
 
   const fetchData = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       setLoading(false);
       setError("Kafe bilgisi bulunamadı");
       return;
@@ -52,9 +52,9 @@ function AnalyticsContent() {
       
     try {
       const [productsResult, ordersResult, revenueResult] = await Promise.all([
-        getProductsByCafeForAdmin(cafeId),
-        getOrdersByCafe(cafeId),
-        getMonthlyRevenueByCafe(cafeId, 12),
+        getProductsByCafe(branchId),
+        getOrdersByCafe(branchId),
+        getMonthlyRevenueByCafe(branchId, 12),
       ]);
       
       if (!productsResult.ok) {
@@ -70,14 +70,14 @@ function AnalyticsContent() {
       }
 
       const products = productsResult.data;
-      const orders = ordersResult.data.filter(order => 
+      const orders = ordersResult.data.filter((order: any) => 
         order.status === 'completed' || order.status === 'cancelled'
       );
 
       // Calculate product sales
       const productSalesMap = new Map<string, ProductSales>();
       
-      products.forEach(product => {
+      products.forEach((product: any) => {
         productSalesMap.set(product.id, {
           productId: product.id,
           productName: product.name,
@@ -90,7 +90,7 @@ function AnalyticsContent() {
         });
       });
 
-      orders.forEach(order => {
+      orders.forEach((order: any) => {
         if (order.items) {
           order.items.forEach((item: any) => {
             const existing = productSalesMap.get(item.product_id);
@@ -139,11 +139,11 @@ function AnalyticsContent() {
 
   useEffect(() => {
     fetchData();
-  }, [cafeId]);
+  }, [branchId]);
 
   // Setup realtime subscription for stock updates
   useEffect(() => {
-    if (cafeId) {
+    if (branchId) {
       const supabase = createClient();
       
       const productsChannel = supabase
@@ -154,7 +154,7 @@ function AnalyticsContent() {
             event: 'UPDATE',
             schema: 'public',
             table: 'products',
-            filter: `cafe_id=eq.${cafeId}`,
+            filter: `branch_id=eq.${branchId}`,
           },
           async (payload) => {
             console.log('Product stock change detected:', payload);
@@ -169,7 +169,7 @@ function AnalyticsContent() {
         productsChannel.unsubscribe();
       };
     }
-  }, [cafeId]);
+  }, [branchId]);
 
   if (loading) {
     return (

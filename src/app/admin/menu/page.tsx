@@ -16,7 +16,7 @@ import {
   UpdateCategoryInput 
 } from '@/lib/db/services/categoryService';
 import { 
-  getProductsByCafeForAdmin, 
+  getProductsByCafe, 
   createProduct, 
   updateProduct,
   deleteProduct,
@@ -65,7 +65,7 @@ const DEFAULT_IMAGES = [
 function AdminMenuContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   const [categories, setCategories] = useState<CategoryAdminSelect[]>([]);
   const [products, setProducts] = useState<ProductAdminSelect[]>([]);
   const [loading, setLoading] = useState(true);
@@ -141,17 +141,17 @@ function AdminMenuContent() {
   const [isDeletingCategoriesBulk, setIsDeletingCategoriesBulk] = useState(false);
 
   const fetchData = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       setLoading(false);
       return;
     }
 
     setLoading(true);
     const [catsResult, prodsResult, campaignsResult, couponsResult] = await Promise.all([
-      getCategoriesByCafe(cafeId),
-      getProductsByCafeForAdmin(cafeId),
-      getCampaignsByCafe(cafeId),
-      getCouponsByCafe(cafeId),
+      getCategoriesByCafe(branchId),
+      getProductsByCafe(branchId),
+      getCampaignsByCafe(branchId),
+      getCouponsByCafe(branchId),
     ]);
     
     if (catsResult.ok) setCategories(catsResult.data);
@@ -164,11 +164,11 @@ function AdminMenuContent() {
 
   useEffect(() => {
     fetchData();
-  }, [cafeId]);
+  }, [branchId]);
 
   const handleCampaignSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cafeId) return;
+    if (!branchId) return;
 
     if (editingCampaign) {
       const result = await updateCampaign(editingCampaign.id, campaignForm);
@@ -186,7 +186,7 @@ function AdminMenuContent() {
         discount_price: campaignForm.discount_price,
       }));
       
-      const result = await createCampaign({ cafeId, ...campaignForm, products: campaignProducts });
+      const result = await createCampaign({ branchId, ...campaignForm, products: campaignProducts });
       if (result.ok) {
         setCampaigns([...campaigns, result.data]);
         setCampaignDialogOpen(false);
@@ -228,16 +228,14 @@ function AdminMenuContent() {
 
   const handleCouponSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!cafeId) return;
+    if (!branchId) return;
 
     const result = await createCoupon({
-      cafeId,
+      branchId,
       code: couponForm.code,
-      discountType: couponForm.discountType,
-      discountValue: couponForm.discountValue,
+      discountAmount: couponForm.discountValue,
       minOrderAmount: couponForm.minOrderAmount || undefined,
-      maxDiscountAmount: couponForm.maxDiscountAmount || undefined,
-      usageLimit: couponForm.usageLimit || undefined,
+      maxUsages: couponForm.usageLimit || undefined,
     });
 
     if (result.ok) {
@@ -271,9 +269,9 @@ function AdminMenuContent() {
   };
 
   const updateProductStock = async (productId: string, newStock: number) => {
-    if (!cafeId) return;
+    if (!branchId) return;
     
-    const result = await updateProduct(cafeId, productId, { stock: Math.max(0, newStock) });
+    const result = await updateProduct(branchId, productId, { stock: Math.max(0, newStock) });
     if (result.ok) {
       setProducts(products.map(p => p.id === productId ? { ...p, stock: Math.max(0, newStock) } : p));
     } else {
@@ -284,7 +282,7 @@ function AdminMenuContent() {
   const handleCategorySubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
@@ -295,7 +293,7 @@ function AdminMenuContent() {
     }
 
     if (editingCategory) {
-      const result = await updateCategoryForCafe(cafeId, editingCategory.id, categoryForm as UpdateCategoryInput);
+      const result = await updateCategoryForCafe(branchId, editingCategory.id, categoryForm as UpdateCategoryInput);
       if (result.ok) {
         setCategories(categories.map(c => c.id === editingCategory.id ? result.data : c));
         alert("Kategori güncellendi");
@@ -303,7 +301,7 @@ function AdminMenuContent() {
         alert(`Hata: ${result.error.message}`);
       }
     } else {
-      const result = await createCategoryForCafe(cafeId, categoryForm);
+      const result = await createCategoryForCafe(branchId, categoryForm);
       if (result.ok) {
         setCategories([...categories, result.data]);
         alert("Kategori oluşturuldu");
@@ -320,7 +318,7 @@ function AdminMenuContent() {
   const handleProductSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
@@ -341,13 +339,13 @@ function AdminMenuContent() {
     }
     
     const input: CreateProductInput = {
-      cafeId,
+      branchId,
       ...productForm,
       category_id: productForm.category_id || null,
     };
 
     if (editingProduct) {
-      const result = await updateProduct(cafeId, editingProduct.id, productForm as UpdateProductInput);
+      const result = await updateProduct(branchId, editingProduct.id, productForm as UpdateProductInput);
       if (result.ok) {
         setProducts(products.map(p => p.id === editingProduct.id ? result.data : p));
         alert("Ürün güncellendi");
@@ -374,10 +372,10 @@ function AdminMenuContent() {
     setCategoryForm({
       name: category.name,
       description: category.description || '',
-      icon: category.icon || '',
-      color: category.color || '',
+      icon: '',
+      color: '',
       sort_order: category.sort_order || 0,
-      is_active: category.is_active ?? true,
+      is_active: true,
     });
     setCategoryDialogOpen(true);
   };
@@ -388,7 +386,7 @@ function AdminMenuContent() {
     // Optimistic UI: Remove from local state immediately
     setCategories(categories.filter(c => c.id !== categoryId));
     
-    const result = await softDeleteCategoryForCafe(cafeId || '', categoryId);
+    const result = await softDeleteCategoryForCafe(branchId || '', categoryId);
     if (!result.ok) {
       // Revert if deletion failed
       alert('Kategori silinemedi: ' + result.error.message);
@@ -414,12 +412,12 @@ function AdminMenuContent() {
   };
 
   const handleQuickPriceUpdate = async (productId: string, newPrice: number) => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
 
-    const result = await updateProduct(cafeId, productId, { price: newPrice });
+    const result = await updateProduct(branchId, productId, { price: newPrice });
     if (result.ok) {
       setProducts(products.map(p => p.id === productId ? result.data : p));
       alert("Fiyat güncellendi");
@@ -429,7 +427,7 @@ function AdminMenuContent() {
   };
 
   const handleBulkDelete = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
@@ -448,7 +446,7 @@ function AdminMenuContent() {
     setProducts(products.filter(p => !selectedProducts.has(p.id)));
     setSelectedProducts(new Set());
 
-    const result = await bulkDeleteProducts(cafeId, selectedIdsArray);
+    const result = await bulkDeleteProducts(branchId, selectedIdsArray);
     if (!result.ok) {
       // Revert if deletion failed
       alert('Ürünler silinemedi: ' + result.error.message);
@@ -479,7 +477,7 @@ function AdminMenuContent() {
   };
 
   const handleBulkDeleteCategories = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Cafe ID bulunamadı");
       return;
     }
@@ -498,7 +496,7 @@ function AdminMenuContent() {
     setCategories(categories.filter(c => !selectedCategories.has(c.id)));
     setSelectedCategories(new Set());
 
-    const result = await bulkDeleteCategories(cafeId, selectedIdsArray);
+    const result = await bulkDeleteCategories(branchId, selectedIdsArray);
     if (!result.ok) {
       alert(result.error.message);
       // Revert optimistic update on error
@@ -705,13 +703,13 @@ function AdminMenuContent() {
   };
 
   const handleCreateFromOcr = async () => {
-    if (!cafeId || ocrResults.length === 0) {
+    if (!branchId || ocrResults.length === 0) {
       alert('OCR sonuçları bulunamadı veya kafe bilgisi eksik');
       return;
     }
 
     // Create a default category for OCR products
-    const categoryResult = await createCategoryForCafe(cafeId, {
+    const categoryResult = await createCategoryForCafe(branchId, {
       name: 'Menü Ürünleri',
       description: 'OCR ile eklenen ürünler',
       icon: '📋',
@@ -731,7 +729,7 @@ function AdminMenuContent() {
     let successCount = 0;
     for (const item of ocrResults) {
       const productResult = await createProduct({
-        cafeId,
+        branchId,
         name: item.name,
         description: item.description,
         price: item.price,
@@ -748,13 +746,13 @@ function AdminMenuContent() {
     }
 
     // Refresh products
-    const productsResult = await getProductsByCafeForAdmin(cafeId);
+    const productsResult = await getProductsByCafe(branchId);
     if (productsResult.ok) {
       setProducts(productsResult.data);
     }
 
     // Refresh categories
-    const categoriesResult = await getCategoriesByCafe(cafeId);
+    const categoriesResult = await getCategoriesByCafe(branchId);
     if (categoriesResult.ok) {
       setCategories(categoriesResult.data);
     }
@@ -777,7 +775,7 @@ function AdminMenuContent() {
   };
 
   const addBulkProducts = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe ID bulunamadı");
       return;
     }
@@ -792,7 +790,7 @@ function AdminMenuContent() {
       
       if (!category) {
         // Create new category
-        const result = await createCategoryForCafe(cafeId, {
+        const result = await createCategoryForCafe(branchId, {
           name: categoryName,
           description: '',
           icon: '',
@@ -823,7 +821,7 @@ function AdminMenuContent() {
       }
 
       const input: CreateProductInput = {
-        cafeId,
+        branchId,
         name: product.name,
         description: product.description,
         price: product.price,
@@ -847,7 +845,7 @@ function AdminMenuContent() {
   };
 
   const addOcrProducts = async () => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe ID bulunamadı");
       return;
     }
@@ -862,7 +860,7 @@ function AdminMenuContent() {
       
       if (!category) {
         // Create new category
-        const result = await createCategoryForCafe(cafeId, {
+        const result = await createCategoryForCafe(branchId, {
           name: categoryName,
           description: '',
           icon: '',
@@ -893,7 +891,7 @@ function AdminMenuContent() {
       }
 
       const input: CreateProductInput = {
-        cafeId,
+        branchId,
         name: product.name,
         description: product.description,
         price: product.price,
@@ -916,7 +914,7 @@ function AdminMenuContent() {
     alert("Ürünler başarıyla eklendi");
   };
 
-  if (!cafeId) {
+  if (!branchId) {
     return (
       <div className="container mx-auto px-4 py-8">
         <Card className="max-w-md mx-auto">
@@ -1134,10 +1132,7 @@ function AdminMenuContent() {
                         </label>
                       </TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İsim</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>İkon</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Renk</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>Sıra</TableHead>
-                      <TableHead style={{ color: '#475569', fontWeight: '600' }}>Durum</TableHead>
                       <TableHead style={{ color: '#475569', fontWeight: '600' }}>İşlem</TableHead>
                     </TableRow>
                   </TableHeader>
@@ -1153,25 +1148,7 @@ function AdminMenuContent() {
                           />
                         </TableCell>
                         <TableCell className="font-medium" style={{ color: '#1e293b' }}>{category.name}</TableCell>
-                        <TableCell>{category.icon}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-2">
-                            <span className="inline-block w-4 h-4 rounded" style={{ backgroundColor: category.color || '#ccc', border: '1px solid #d1d5db' }} />
-                            {category.color}
-                          </div>
-                        </TableCell>
                         <TableCell>{category.sort_order}</TableCell>
-                        <TableCell>
-                          <Badge variant={category.is_active ? 'default' : 'secondary'} style={{ 
-                            backgroundColor: category.is_active ? '#10b981' : '#6b7280', 
-                            color: '#ffffff',
-                            padding: '4px 12px',
-                            borderRadius: '9999px',
-                            fontSize: '12px'
-                          }}>
-                            {category.is_active ? 'Aktif' : 'Pasif'}
-                          </Badge>
-                        </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
                             <Button variant="ghost" size="sm" onClick={() => editCategory(category)} className="bg-stone-100 text-stone-700 hover:bg-stone-200 border-stone-200">
@@ -1205,7 +1182,7 @@ function AdminMenuContent() {
                 </Button>
               )}
             </div>
-            {cafeId ? <MenuImporter cafeId={cafeId} onImportComplete={() => {
+            {branchId ? <MenuImporter branchId={branchId} onImportComplete={() => {
               // Refresh products after import
               fetchData();
             }} /> : <div className="text-sm text-muted-foreground px-4 py-2 bg-stone-100 rounded-lg">Kafe seçilmedi</div>}
@@ -1305,8 +1282,8 @@ function AdminMenuContent() {
                             variant="outline" 
                             size="sm"
                             onClick={() => {
-                              if (!cafeId) return;
-                              deleteProduct(cafeId, product.id).then(result => {
+                              if (!branchId) return;
+                              deleteProduct(branchId, product.id).then(result => {
                                 if (result.ok) {
                                   setProducts(products.filter(p => p.id !== product.id));
                                 } else {

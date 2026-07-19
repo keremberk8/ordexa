@@ -5,7 +5,8 @@ import { ServiceResult, ServiceError } from '../types';
 type ReviewRow = Database['public']['Tables']['reviews']['Row'];
 
 export interface CreateReviewInput {
-  cafeId: string;
+  cafeId?: string; // support legacy key
+  branchId?: string;
   orderId?: string;
   tableId?: string;
   rating: number;
@@ -13,15 +14,15 @@ export interface CreateReviewInput {
 }
 
 /**
- * Get reviews for a cafe
+ * Get reviews for a branch
  */
-export async function getReviewsByCafe(cafeId: string): Promise<ServiceResult<ReviewRow[]>> {
+export async function getReviewsByCafe(branchId: string): Promise<ServiceResult<ReviewRow[]>> {
   const supabase = createClient();
 
   const { data, error } = await supabase
     .from('reviews')
     .select('*')
-    .eq('cafe_id', cafeId)
+    .eq('branch_id', branchId)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -41,13 +42,16 @@ export async function getReviewsByCafe(cafeId: string): Promise<ServiceResult<Re
  */
 export async function createReview(input: CreateReviewInput): Promise<ServiceResult<ReviewRow>> {
   const supabase = createClient();
+  const targetBranchId = input.branchId || input.cafeId;
+
+  if (!targetBranchId) {
+    return { ok: false, error: { code: 'VALIDATION_ERROR', message: 'Branch ID is required' } };
+  }
 
   const { data, error } = await supabase
     .from('reviews')
     .insert({
-      cafe_id: input.cafeId,
-      order_id: input.orderId || null,
-      table_id: input.tableId || null,
+      branch_id: targetBranchId,
       rating: input.rating,
       comment: input.comment || null,
     })
@@ -67,15 +71,15 @@ export async function createReview(input: CreateReviewInput): Promise<ServiceRes
 }
 
 /**
- * Get average rating for a cafe
+ * Get average rating for a branch
  */
-export async function getAverageRating(cafeId: string): Promise<ServiceResult<{ average: number; count: number }>> {
+export async function getAverageRating(branchId: string): Promise<ServiceResult<{ average: number; count: number }>> {
   const supabase = createClient();
 
   const { data, error } = await supabase
     .from('reviews')
     .select('rating')
-    .eq('cafe_id', cafeId);
+    .eq('branch_id', branchId);
 
   if (error) {
     const serviceError: ServiceError = {

@@ -67,7 +67,7 @@ export const paymentStatusSchema = z.enum([
  * This is sent to the Edge Function
  */
 export const submitPublicOrderSchema = z.object({
-  cafe_id: z.string().uuid('Invalid cafe ID format'),
+  branch_id: z.string().uuid('Invalid branch ID format'),
   table_id: z.string().uuid('Invalid table ID format'),
   items: z.array(z.object({
     product_id: z.string().uuid('Invalid product ID format'),

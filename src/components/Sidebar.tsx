@@ -28,14 +28,14 @@ export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumb
   }
   
   const adminLinks = [
-    { href: `/admin/menu?cafe_id=${cafeId}`, label: 'Menü Yönetimi' },
-    { href: `/admin/orders?cafe_id=${cafeId}`, label: 'Siparişler' },
-    { href: `/admin/tables?cafe_id=${cafeId}`, label: 'Masalar' },
-    { href: `/admin/kitchen?cafe_id=${cafeId}`, label: 'Mutfak' },
-    { href: `/admin/bar?cafe_id=${cafeId}`, label: 'Bar' },
-    { href: `/admin/waiter?cafe_id=${cafeId}`, label: 'Garson' },
-    { href: `/admin/analytics?cafe_id=${cafeId}`, label: 'Analitik' },
-    { href: `/admin/settings?cafe_id=${cafeId}`, label: 'Ayarlar' },
+    { href: `/admin/menu?branch_id=${cafeId}`, label: 'Menü Yönetimi' },
+    { href: `/admin/orders?branch_id=${cafeId}`, label: 'Siparişler' },
+    { href: `/admin/tables?branch_id=${cafeId}`, label: 'Masalar' },
+    { href: `/admin/kitchen?branch_id=${cafeId}`, label: 'Mutfak' },
+    { href: `/admin/bar?branch_id=${cafeId}`, label: 'Bar' },
+    { href: `/admin/waiter?branch_id=${cafeId}`, label: 'Garson' },
+    { href: `/admin/analytics?branch_id=${cafeId}`, label: 'Analitik' },
+    { href: `/admin/settings?branch_id=${cafeId}`, label: 'Ayarlar' },
   ]
   
   return (

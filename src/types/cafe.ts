@@ -1,8 +1,8 @@
 /**
- * Cafe Settings Interface
- * Defines the structure for cafe-specific settings stored in JSONB
+ * Branch Settings Interface
+ * Defines the structure for branch-specific settings stored in JSONB
  */
-export interface CafeSettings {
+export interface BranchSettings {
   // Service Options
   is_ordering_active?: boolean;
   is_waiter_call_active?: boolean;
@@ -32,9 +32,9 @@ export interface CafeSettings {
 }
 
 /**
- * Default cafe settings
+ * Default branch settings
  */
-export const DEFAULT_CAFE_SETTINGS: CafeSettings = {
+export const DEFAULT_BRANCH_SETTINGS: BranchSettings = {
   is_ordering_active: true,
   is_waiter_call_active: true,
   is_bill_request_active: true,

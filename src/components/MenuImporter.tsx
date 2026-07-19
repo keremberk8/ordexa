@@ -14,7 +14,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import * as XLSX from 'xlsx';
 
 interface MenuImporterProps {
-  cafeId: string;
+  branchId: string;
   onImportComplete: () => void;
 }
 
@@ -28,7 +28,7 @@ interface ParsedProduct {
   icon: string;
 }
 
-export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
+export function MenuImporter({ branchId, onImportComplete }: MenuImporterProps) {
   const [isOpen, setIsOpen] = useState(false);
   const [activeTab, setActiveTab] = useState<'excel' | 'vision' | 'text' | 'manual'>('excel');
   const [parsedProducts, setParsedProducts] = useState<ParsedProduct[]>([]);
@@ -339,7 +339,7 @@ export function MenuImporter({ cafeId, onImportComplete }: MenuImporterProps) {
           'Content-Type': 'application/json',
         },
         body: JSON.stringify({
-          cafeId,
+          branchId,
           categories: uniqueCategories,
           products: parsedProducts,
         }),

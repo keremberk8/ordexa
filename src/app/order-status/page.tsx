@@ -17,9 +17,9 @@ function OrderStatusContent() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const orderId = searchParams.get('order_id');
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   const tableId = searchParams.get('table_id');
-  const cafeSlug = searchParams.get('cafe_slug');
+  const branchSlug = searchParams.get('branch_slug');
   const tableNumber = searchParams.get('table_number');
   
   const [order, setOrder] = useState<any>(null);
@@ -31,7 +31,7 @@ function OrderStatusContent() {
   const [reviewSubmitted, setReviewSubmitted] = useState(false);
 
   useEffect(() => {
-    if (!orderId || !cafeId) {
+    if (!orderId || !branchId) {
       setError('Sipariş bilgisi bulunamadı');
       setLoading(false);
       return;
@@ -77,7 +77,7 @@ function OrderStatusContent() {
     return () => {
       subscription.unsubscribe();
     };
-  }, [orderId, cafeId]);
+  }, [orderId, branchId]);
 
   const getStatusStep = (status: string) => {
     switch (status) {
@@ -146,13 +146,13 @@ function OrderStatusContent() {
   };
 
   const handleReviewSubmit = async () => {
-    if (!cafeId || rating === 0) {
+    if (!branchId || rating === 0) {
       alert('Lütfen bir puan seçin');
       return;
     }
 
     const result = await createReview({
-      cafeId,
+      branchId,
       orderId: orderId || undefined,
       tableId: tableId || undefined,
       rating,
@@ -197,7 +197,7 @@ function OrderStatusContent() {
             <h3 className="text-xl font-semibold mb-2">Hata</h3>
             <p className="text-muted-foreground">{error || 'Sipariş bulunamadı'}</p>
             <Button 
-              onClick={() => router.push(`/?cafe_id=${cafeId}&table_id=${tableId}`)}
+              onClick={() => router.push(`/?branch_id=${branchId}&table_id=${tableId}`)}
               className="mt-4"
             >
               Menüye Dön
@@ -279,8 +279,8 @@ function OrderStatusContent() {
           {/* Action Button */}
           <Button 
             onClick={() => {
-              if (cafeSlug && tableNumber) {
-                router.push(`/${cafeSlug}/${tableNumber}`);
+              if (branchSlug && tableNumber) {
+                router.push(`/${branchSlug}/${tableNumber}`);
               } else {
                 router.push('/');
               }

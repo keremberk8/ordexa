@@ -14,7 +14,7 @@ export const dynamic = 'force-dynamic';
 
 function BarContent() {
   const searchParams = useSearchParams();
-  const cafeId = searchParams.get('cafe_id');
+  const branchId = searchParams.get('branch_id');
   
   const [orders, setOrders] = useState<OrderAdminSelect[]>([]);
   const [loading, setLoading] = useState(true);
@@ -26,7 +26,7 @@ function BarContent() {
 
   useEffect(() => {
     async function fetchData() {
-      if (!cafeId) {
+      if (!branchId) {
         setLoading(false);
         setError("Kafe bilgisi bulunamadı");
         return;
@@ -34,7 +34,7 @@ function BarContent() {
 
       setLoading(true);
       
-      const ordersResult = await getOrdersByCafe(cafeId, true);
+      const ordersResult = await getOrdersByCafe(branchId);
       
       if (ordersResult.ok) {
         // Filter orders for bar items only and exclude cancelled/completed orders
@@ -57,15 +57,15 @@ function BarContent() {
     }
 
     fetchData();
-  }, [cafeId]);
+  }, [branchId]);
 
   // Fetch order history when tab changes to history
   useEffect(() => {
     async function fetchHistory() {
-      if (!cafeId || activeTab !== 'history') return;
+      if (!branchId || activeTab !== 'history') return;
 
       setHistoryLoading(true);
-      const historyResult = await getOrderHistoryByCafe(cafeId, 100);
+      const historyResult = await getOrderHistoryByCafe(branchId, 100);
       if (historyResult.ok) {
         // Filter history for bar orders only
         const barHistory = historyResult.data.filter((order: any) => {
@@ -80,11 +80,11 @@ function BarContent() {
     }
 
     fetchHistory();
-  }, [cafeId, activeTab]);
+  }, [branchId, activeTab]);
 
   // Setup realtime subscription
   useEffect(() => {
-    if (cafeId) {
+    if (branchId) {
       const supabase = createClient();
       const ordersChannel = supabase
         .channel('orders-bar')
@@ -92,10 +92,10 @@ function BarContent() {
           event: '*',
           schema: 'public',
           table: 'orders',
-          filter: `cafe_id=eq.${cafeId}`,
+          filter: `branch_id=eq.${branchId}`,
         }, async (payload) => {
           if (payload.eventType === 'INSERT' || payload.eventType === 'UPDATE') {
-            const ordersResult = await getOrdersByCafe(cafeId);
+            const ordersResult = await getOrdersByCafe(branchId);
             if (ordersResult.ok) {
               const barOrders = ordersResult.data.filter(order => {
                 // Exclude cancelled and completed orders from active view
@@ -116,16 +116,16 @@ function BarContent() {
         ordersChannel.unsubscribe();
       };
     }
-  }, [cafeId]);
+  }, [branchId]);
 
   const handleStatusUpdate = async (orderId: string, newStatus: string) => {
-    if (!cafeId) {
+    if (!branchId) {
       alert("Kafe bilgisi bulunamadı");
       return;
     }
 
     setUpdatingOrderId(orderId);
-    const result = await updateOrderStatusForCafe(cafeId, orderId, { status: newStatus });
+    const result = await updateOrderStatusForCafe(branchId, orderId, { status: newStatus });
     
     if (result.ok) {
       // If order is cancelled or completed, remove from active orders list

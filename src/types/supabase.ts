@@ -1,4 +1,4 @@
-﻿export type Json =
+export type Json =
   | string
   | number
   | boolean
@@ -6,621 +6,792 @@
   | { [key: string]: Json | undefined }
   | Json[]
 
-export type Database = {
-  // Allows to automatically instantiate createClient with right options
-  // instead of createClient<Database, { PostgrestVersion: 'XX' }>(URL, KEY)
-  __InternalSupabase: {
-    PostgrestVersion: "14.5"
-  }
+export interface Database {
   public: {
     Tables: {
-      cafes: {
-        Row: {
-          address: string | null
-          cover_image_url: string | null
-          created_at: string
-          currency: string
-          description: string | null
-          email: string | null
-          id: string
-          is_active: boolean
-          is_paid: boolean
-          initial_password: string
-          logo_url: string | null
-          name: string
-          phone: string | null
-          settings: Json
-          show_tax: boolean
-          slug: string
-          tax_rate: number
-          updated_at: string
-        }
-        Insert: {
-          address?: string | null
-          cover_image_url?: string | null
-          created_at?: string
-          currency?: string
-          description?: string | null
-          email?: string | null
-          id?: string
-          is_active?: boolean
-          is_paid?: boolean
-          initial_password?: string
-          logo_url?: string | null
-          name: string
-          phone?: string | null
-          settings?: Json
-          show_tax?: boolean
-          slug: string
-          tax_rate?: number
-          updated_at?: string
-        }
-        Update: {
-          address?: string | null
-          cover_image_url?: string | null
-          created_at?: string
-          currency?: string
-          description?: string | null
-          email?: string | null
-          id?: string
-          is_active?: boolean
-          is_paid?: boolean
-          initial_password?: string
-          logo_url?: string | null
-          name?: string
-          phone?: string | null
-          settings?: Json
-          show_tax?: boolean
-          slug?: string
-          tax_rate?: number
-          updated_at?: string
-        }
-        Relationships: []
-      }
       profiles: {
         Row: {
-          avatar_url: string | null
-          cafe_id: string | null
-          created_at: string
-          email: string
-          first_login: boolean
-          full_name: string | null
           id: string
-          is_active: boolean
-          password: string | null
+          email: string
+          full_name: string | null
+          avatar_url: string | null
           role: string
+          is_platform_admin: boolean
+          created_at: string
           updated_at: string
         }
         Insert: {
-          avatar_url?: string | null
-          cafe_id?: string | null
-          created_at?: string
+          id: string
           email: string
-          first_login?: boolean
           full_name?: string | null
-          id?: string
-          is_active?: boolean
-          password?: string | null
+          avatar_url?: string | null
           role?: string
+          is_platform_admin?: boolean
+          created_at?: string
           updated_at?: string
         }
         Update: {
-          avatar_url?: string | null
-          cafe_id?: string | null
-          created_at?: string
-          email?: string
-          first_login?: boolean
-          full_name?: string | null
           id?: string
-          is_active?: boolean
-          password?: string | null
+          email?: string
+          full_name?: string | null
+          avatar_url?: string | null
           role?: string
+          is_platform_admin?: boolean
+          created_at?: string
           updated_at?: string
         }
         Relationships: []
       }
-      tables: {
+      organizations: {
         Row: {
-          cafe_id: string
-          capacity: number
-          created_at: string
-          deleted_at: string | null
           id: string
-          is_active: boolean
-          location: string | null
-          name: string | null
-          qr_code: string | null
-          table_number: string
+          name: string
+          settings: Json | null
+          created_at: string
           updated_at: string
         }
         Insert: {
-          cafe_id: string
-          capacity?: number
-          created_at?: string
-          deleted_at?: string | null
           id?: string
-          is_active?: boolean
-          location?: string | null
-          name?: string | null
-          qr_code?: string | null
-          table_number: string
+          name: string
+          settings?: Json | null
+          created_at?: string
           updated_at?: string
         }
         Update: {
-          cafe_id?: string
-          capacity?: number
-          created_at?: string
-          deleted_at?: string | null
           id?: string
-          is_active?: boolean
-          location?: string | null
-          name?: string | null
-          qr_code?: string | null
-          table_number?: string
+          name?: string
+          settings?: Json | null
+          created_at?: string
           updated_at?: string
         }
         Relationships: []
+      }
+      branches: {
+        Row: {
+          id: string
+          organization_id: string
+          name: string
+          slug: string
+          description: string | null
+          address: string | null
+          phone: string | null
+          email: string | null
+          logo_url: string | null
+          cover_image_url: string | null
+          currency: string
+          tax_rate: number
+          show_tax: boolean
+          is_active: boolean
+          is_paid: boolean
+          settings: Json | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          name: string
+          slug: string
+          description?: string | null
+          address?: string | null
+          phone?: string | null
+          email?: string | null
+          logo_url?: string | null
+          cover_image_url?: string | null
+          currency?: string
+          tax_rate?: number
+          show_tax?: boolean
+          is_active?: boolean
+          is_paid?: boolean
+          settings?: Json | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          name?: string
+          slug?: string
+          description?: string | null
+          address?: string | null
+          phone?: string | null
+          email?: string | null
+          logo_url?: string | null
+          cover_image_url?: string | null
+          currency?: string
+          tax_rate?: number
+          show_tax?: boolean
+          is_active?: boolean
+          is_paid?: boolean
+          settings?: Json | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branches_organization_id_fkey"
+            columns: ["organization_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      organization_memberships: {
+        Row: {
+          id: string
+          organization_id: string
+          profile_id: string
+          role: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          profile_id: string
+          role: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          profile_id?: string
+          role?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "organization_memberships_organization_id_fkey"
+            columns: ["organization_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "organization_memberships_profile_id_fkey"
+            columns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      branch_memberships: {
+        Row: {
+          id: string
+          branch_id: string
+          profile_id: string
+          role: string
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          profile_id: string
+          role: string
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          profile_id?: string
+          role?: string
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "branch_memberships_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "branch_memberships_profile_id_fkey"
+            columns: ["profile_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       categories: {
         Row: {
-          cafe_id: string
-          color: string | null
-          created_at: string | null
-          deleted_at: string | null
-          description: string | null
-          icon: string | null
           id: string
-          is_active: boolean | null
+          branch_id: string
           name: string
-          sort_order: number | null
-          updated_at: string | null
+          description: string | null
+          sort_order: number
+          created_at: string
+          updated_at: string
         }
         Insert: {
-          cafe_id: string
-          color?: string | null
-          created_at?: string | null
-          deleted_at?: string | null
-          description?: string | null
-          icon?: string | null
           id?: string
-          is_active?: boolean | null
+          branch_id: string
           name: string
-          sort_order?: number | null
-          updated_at?: string | null
+          description?: string | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
         }
         Update: {
-          cafe_id?: string
-          color?: string | null
-          created_at?: string | null
-          deleted_at?: string | null
-          description?: string | null
-          icon?: string | null
           id?: string
-          is_active?: boolean | null
+          branch_id?: string
           name?: string
-          sort_order?: number | null
-          updated_at?: string | null
+          description?: string | null
+          sort_order?: number
+          created_at?: string
+          updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "categories_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       products: {
         Row: {
-          cafe_id: string
-          category_id: string | null
-          created_at: string
-          description: string | null
           id: string
+          branch_id: string
+          category_id: string | null
+          name: string
+          description: string | null
+          price: number
           image_url: string | null
           is_available: boolean
           is_featured: boolean
-          name: string
-          options: Json
-          preparation_time: number | null
-          price: number
           sort_order: number
-          updated_at: string
-          icon: string | null
+          icon: string
           stock: number | null
           department: string | null
-          stock_quantity: number | null
-          min_stock_threshold: number | null
+          stock_quantity: number
+          min_stock_threshold: number
+          created_at: string
+          updated_at: string
         }
         Insert: {
-          cafe_id: string
-          category_id?: string | null
-          created_at?: string
-          description?: string | null
           id?: string
+          branch_id: string
+          category_id?: string | null
+          name: string
+          description?: string | null
+          price: number
           image_url?: string | null
           is_available?: boolean
           is_featured?: boolean
-          name: string
-          options?: Json
-          preparation_time?: number | null
-          price: number
           sort_order?: number
-          updated_at?: string
-          icon?: string | null
-          stock?: number
+          icon?: string
+          stock?: number | null
           department?: string | null
-          stock_quantity?: number | null
-          min_stock_threshold?: number | null
+          stock_quantity?: number
+          min_stock_threshold?: number
+          created_at?: string
+          updated_at?: string
         }
         Update: {
-          cafe_id?: string
-          category_id?: string | null
-          created_at?: string
-          description?: string | null
           id?: string
+          branch_id?: string
+          category_id?: string | null
+          name?: string
+          description?: string | null
+          price?: number
           image_url?: string | null
           is_available?: boolean
           is_featured?: boolean
-          name?: string
-          options?: Json
-          icon?: string | null
-          stock?: number
-          department?: string | null
-          stock_quantity?: number | null
-          min_stock_threshold?: number | null
-          preparation_time?: number | null
-          price?: number
           sort_order?: number
+          icon?: string
+          stock?: number | null
+          department?: string | null
+          stock_quantity?: number
+          min_stock_threshold?: number
+          created_at?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "products_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "products_category_id_fkey"
+            columns: ["category_id"]
+            referencedRelation: "categories"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      tables: {
+        Row: {
+          id: string
+          organization_id: string
+          branch_id: string
+          table_number: string
+          name: string | null
+          capacity: number
+          location: string
+          public_token: string
+          qr_token: string | null
+          is_active: boolean
+          archived_at: string | null
+          archived_by: string | null
+          created_by: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          organization_id: string
+          branch_id: string
+          table_number: string
+          name?: string | null
+          capacity?: number
+          location?: string
+          public_token: string
+          qr_token?: string | null
+          is_active?: boolean
+          archived_at?: string | null
+          archived_by?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          organization_id?: string
+          branch_id?: string
+          table_number?: string
+          name?: string | null
+          capacity?: number
+          location?: string
+          public_token?: string
+          qr_token?: string | null
+          is_active?: boolean
+          archived_at?: string | null
+          archived_by?: string | null
+          created_by?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "tables_organization_id_fkey"
+            columns: ["organization_id"]
+            referencedRelation: "organizations"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "tables_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       orders: {
         Row: {
-          cafe_id: string
-          completed_at: string | null
-          created_at: string
-          customer_name: string | null
-          customer_phone: string | null
-          deleted_at: string | null
+          id: string
+          branch_id: string
+          table_id: string | null
+          order_number: string
+          status: string
+          total_amount: number
+          tax_amount: number
           discount_amount: number
           final_amount: number
-          id: string
-          is_takeaway: boolean
-          order_number: string
-          payment_method: string | null
           payment_status: string
+          payment_method: string | null
+          customer_name: string | null
+          customer_phone: string | null
           special_requests: string | null
-          status: string
-          table_id: string | null
-          tax_amount: number
-          total_amount: number
+          is_takeaway: boolean
+          deleted_at: string | null
+          created_at: string
           updated_at: string
         }
         Insert: {
-          cafe_id: string
-          completed_at?: string | null
-          created_at?: string
+          id?: string
+          branch_id: string
+          table_id?: string | null
+          order_number: string
+          status?: string
+          total_amount: number
+          tax_amount?: number
+          discount_amount?: number
+          final_amount: number
+          payment_status?: string
+          payment_method?: string | null
           customer_name?: string | null
           customer_phone?: string | null
-          deleted_at?: string | null
-          discount_amount?: number
-          final_amount?: number
-          id?: string
-          is_takeaway?: boolean
-          order_number: string
-          payment_method?: string | null
-          payment_status?: string
           special_requests?: string | null
-          status?: string
-          table_id?: string | null
-          tax_amount?: number
-          total_amount?: number
+          is_takeaway?: boolean
+          deleted_at?: string | null
+          created_at?: string
           updated_at?: string
         }
         Update: {
-          cafe_id?: string
-          completed_at?: string | null
-          created_at?: string
-          customer_name?: string | null
-          customer_phone?: string | null
-          deleted_at?: string | null
+          id?: string
+          branch_id?: string
+          table_id?: string | null
+          order_number?: string
+          status?: string
+          total_amount?: number
+          tax_amount?: number
           discount_amount?: number
           final_amount?: number
-          id?: string
-          is_takeaway?: boolean
-          order_number?: string
-          payment_method?: string | null
           payment_status?: string
+          payment_method?: string | null
+          customer_name?: string | null
+          customer_phone?: string | null
           special_requests?: string | null
-          status?: string
-          table_id?: string | null
-          tax_amount?: number
-          total_amount?: number
+          is_takeaway?: boolean
+          deleted_at?: string | null
+          created_at?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "orders_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "orders_table_id_fkey"
+            columns: ["table_id"]
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       order_items: {
         Row: {
-          cafe_id: string
-          created_at: string
           id: string
-          options: Json
+          branch_id: string
           order_id: string
           product_id: string
           quantity: number
+          unit_price: number
+          total_price: number
+          options: Json | null
           special_instructions: string | null
           status: string
-          total_price: number
-          unit_price: number
+          product_department: string
+          created_at: string
           updated_at: string
         }
         Insert: {
-          cafe_id: string
-          created_at?: string
           id?: string
-          options?: Json
+          branch_id: string
           order_id: string
           product_id: string
-          quantity?: number
+          quantity: number
+          unit_price: number
+          total_price: number
+          options?: Json | null
           special_instructions?: string | null
           status?: string
-          total_price: number
-          unit_price: number
+          product_department?: string
+          created_at?: string
           updated_at?: string
         }
         Update: {
-          cafe_id?: string
-          created_at?: string
           id?: string
-          options?: Json
+          branch_id?: string
           order_id?: string
           product_id?: string
           quantity?: number
+          unit_price?: number
+          total_price?: number
+          options?: Json | null
           special_instructions?: string | null
           status?: string
-          total_price?: number
-          unit_price?: number
+          product_department?: string
+          created_at?: string
           updated_at?: string
         }
-        Relationships: []
-      }
-      notifications: {
-        Row: {
-          cafe_id: string
-          created_at: string
-          data: Json
-          id: string
-          is_read: boolean
-          message: string
-          title: string
-          type: string
-          user_id: string | null
-        }
-        Insert: {
-          cafe_id: string
-          created_at?: string
-          data?: Json
-          id?: string
-          is_read?: boolean
-          message: string
-          title: string
-          type: string
-          user_id?: string | null
-        }
-        Update: {
-          cafe_id?: string
-          created_at?: string
-          data?: Json
-          id?: string
-          is_read?: boolean
-          message?: string
-          title?: string
-          type?: string
-          user_id?: string | null
-        }
-        Relationships: []
-      }
-      campaigns: {
-        Row: {
-          cafe_id: string
-          created_at: string
-          description: string | null
-          icon: string
-          id: string
-          image_url: string | null
-          is_active: boolean
-          sort_order: number
-          title: string
-          updated_at: string
-        }
-        Insert: {
-          cafe_id: string
-          created_at?: string
-          description?: string | null
-          icon?: string
-          id?: string
-          image_url?: string | null
-          is_active?: boolean
-          sort_order?: number
-          title: string
-          updated_at?: string
-        }
-        Update: {
-          cafe_id?: string
-          created_at?: string
-          description?: string | null
-          icon?: string
-          id?: string
-          image_url?: string | null
-          is_active?: boolean
-          sort_order?: number
-          title?: string
-          updated_at?: string
-        }
-        Relationships: []
-      }
-      coupons: {
-        Row: {
-          cafe_id: string
-          code: string
-          created_at: string
-          discount_type: string
-          discount_value: number
-          id: string
-          is_active: boolean
-          max_discount_amount: number | null
-          min_order_amount: number
-          updated_at: string
-          usage_limit: number | null
-          used_count: number
-          valid_from: string | null
-          valid_until: string | null
-        }
-        Insert: {
-          cafe_id: string
-          code: string
-          created_at?: string
-          discount_type: string
-          discount_value: number
-          id?: string
-          is_active?: boolean
-          max_discount_amount?: number | null
-          min_order_amount?: number
-          updated_at?: string
-          usage_limit?: number | null
-          used_count?: number
-          valid_from?: string | null
-          valid_until?: string | null
-        }
-        Update: {
-          cafe_id?: string
-          code?: string
-          created_at?: string
-          discount_type?: string
-          discount_value?: number
-          id?: string
-          is_active?: boolean
-          max_discount_amount?: number | null
-          min_order_amount?: number
-          updated_at?: string
-          usage_limit?: number | null
-          used_count?: number
-          valid_from?: string | null
-          valid_until?: string | null
-        }
-        Relationships: []
-      }
-      reviews: {
-        Row: {
-          cafe_id: string
-          comment: string | null
-          created_at: string
-          id: string
-          order_id: string | null
-          rating: number
-          table_id: string | null
-          updated_at: string
-        }
-        Insert: {
-          cafe_id: string
-          comment?: string | null
-          created_at?: string
-          id?: string
-          order_id?: string | null
-          rating: number
-          table_id?: string | null
-          updated_at?: string
-        }
-        Update: {
-          cafe_id?: string
-          comment?: string | null
-          created_at?: string
-          id?: string
-          order_id?: string | null
-          rating?: number
-          table_id?: string | null
-          updated_at?: string
-        }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "order_items_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_order_id_fkey"
+            columns: ["order_id"]
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "order_items_product_id_fkey"
+            columns: ["product_id"]
+            referencedRelation: "products"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       service_calls: {
         Row: {
-          cafe_id: string
-          call_type: string
-          created_at: string
           id: string
-          is_resolved: boolean
-          message: string | null
-          resolved_at: string | null
+          branch_id: string
+          table_id: string | null
+          type: string
           status: string
-          table_id: string
+          created_at: string
           updated_at: string
-          acknowledged_at: string | null
-          completed_at: string | null
         }
         Insert: {
-          cafe_id: string
-          call_type: string
-          created_at?: string
           id?: string
-          is_resolved?: boolean
-          message?: string | null
-          resolved_at?: string | null
-          status: string
-          table_id: string
+          branch_id: string
+          table_id?: string | null
+          type: string
+          status?: string
+          created_at?: string
           updated_at?: string
-          acknowledged_at?: string | null
-          completed_at?: string | null
         }
         Update: {
-          cafe_id?: string
-          call_type?: string
-          created_at?: string
           id?: string
-          is_resolved?: boolean
-          message?: string | null
-          resolved_at?: string | null
+          branch_id?: string
+          table_id?: string | null
+          type?: string
           status?: string
-          table_id?: string
+          created_at?: string
           updated_at?: string
-          acknowledged_at?: string | null
-          completed_at?: string | null
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "service_calls_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "service_calls_table_id_fkey"
+            columns: ["table_id"]
+            referencedRelation: "tables"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      notifications: {
+        Row: {
+          id: string
+          branch_id: string
+          title: string
+          message: string
+          type: string
+          is_read: boolean
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          title: string
+          message: string
+          type: string
+          is_read?: boolean
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          title?: string
+          message?: string
+          type?: string
+          is_read?: boolean
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "notifications_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      campaigns: {
+        Row: {
+          id: string
+          branch_id: string
+          title: string
+          description: string | null
+          image_url: string | null
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          title: string
+          description?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          title?: string
+          description?: string | null
+          image_url?: string | null
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "campaigns_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      coupons: {
+        Row: {
+          id: string
+          branch_id: string
+          code: string
+          discount_amount: number
+          min_order_amount: number
+          max_usages: number
+          usages_count: number
+          is_active: boolean
+          expiry_date: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          code: string
+          discount_amount: number
+          min_order_amount?: number
+          max_usages?: number
+          usages_count?: number
+          is_active?: boolean
+          expiry_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          code?: string
+          discount_amount?: number
+          min_order_amount?: number
+          max_usages?: number
+          usages_count?: number
+          is_active?: boolean
+          expiry_date?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "coupons_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      reviews: {
+        Row: {
+          id: string
+          branch_id: string
+          order_id: string | null
+          rating: number
+          comment: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          order_id?: string | null
+          rating: number
+          comment?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          order_id?: string | null
+          rating?: number
+          comment?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "reviews_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "reviews_order_id_fkey"
+            columns: ["order_id"]
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       order_history: {
         Row: {
           id: string
-          cafe_id: string
+          branch_id: string
           order_id: string | null
           table_id: string | null
           status: string
           total_amount: number
-          completed_at: string | null
-          created_at: string
+          payment_method: string | null
+          payment_status: string | null
+          completed_at: string
         }
         Insert: {
           id?: string
-          cafe_id: string
+          branch_id: string
           order_id?: string | null
           table_id?: string | null
           status: string
           total_amount: number
-          completed_at?: string | null
-          created_at?: string
+          payment_method?: string | null
+          payment_status?: string | null
+          completed_at?: string
         }
         Update: {
           id?: string
-          cafe_id?: string
+          branch_id?: string
           order_id?: string | null
           table_id?: string | null
           status?: string
           total_amount?: number
-          completed_at?: string | null
-          created_at?: string
+          payment_method?: string | null
+          payment_status?: string | null
+          completed_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "order_history_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
       }
       monthly_revenue: {
         Row: {
           id: string
-          cafe_id: string
+          branch_id: string
           year: number
           month: number
           total_revenue: number
@@ -631,18 +802,18 @@ export type Database = {
         }
         Insert: {
           id?: string
-          cafe_id: string
+          branch_id: string
           year: number
           month: number
-          total_revenue: number
-          total_orders: number
-          average_order_value: number
+          total_revenue?: number
+          total_orders?: number
+          average_order_value?: number
           created_at?: string
           updated_at?: string
         }
         Update: {
           id?: string
-          cafe_id?: string
+          branch_id?: string
           year?: number
           month?: number
           total_revenue?: number
@@ -651,143 +822,270 @@ export type Database = {
           created_at?: string
           updated_at?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "monthly_revenue_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      stations: {
+        Row: {
+          id: string
+          branch_id: string
+          name: string
+          type: string
+          is_active: boolean
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          name: string
+          type: string
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          name?: string
+          type?: string
+          is_active?: boolean
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stations_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      payments: {
+        Row: {
+          id: string
+          branch_id: string
+          order_id: string
+          amount: number
+          method: string
+          status: string
+          transaction_id: string | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          order_id: string
+          amount: number
+          method: string
+          status?: string
+          transaction_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          order_id?: string
+          amount?: number
+          method?: string
+          status?: string
+          transaction_id?: string | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "payments_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "payments_order_id_fkey"
+            columns: ["order_id"]
+            referencedRelation: "orders"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      stock_items: {
+        Row: {
+          id: string
+          branch_id: string
+          name: string
+          unit: string
+          current_quantity: number
+          min_quantity: number
+          max_quantity: number | null
+          cost_per_unit: number | null
+          created_at: string
+          updated_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          name: string
+          unit: string
+          current_quantity?: number
+          min_quantity?: number
+          max_quantity?: number | null
+          cost_per_unit?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          name?: string
+          unit?: string
+          current_quantity?: number
+          min_quantity?: number
+          max_quantity?: number | null
+          cost_per_unit?: number | null
+          created_at?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_items_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      stock_movements: {
+        Row: {
+          id: string
+          branch_id: string
+          stock_item_id: string
+          movement_type: string
+          quantity: number
+          reason: string | null
+          created_by: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          branch_id: string
+          stock_item_id: string
+          movement_type: string
+          quantity: number
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          branch_id?: string
+          stock_item_id?: string
+          movement_type?: string
+          quantity?: number
+          reason?: string | null
+          created_by?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "stock_movements_branch_id_fkey"
+            columns: ["branch_id"]
+            referencedRelation: "branches"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "stock_movements_stock_item_id_fkey"
+            columns: ["stock_item_id"]
+            referencedRelation: "stock_items"
+            referencedColumns: ["id"]
+          }
+        ]
+      }
+      platform_audit_logs: {
+        Row: {
+          id: string
+          actor_id: string | null
+          actor_email: string | null
+          action: string
+          target_type: string | null
+          target_id: string | null
+          details: Json
+          ip_address: string | null
+          user_agent: string | null
+          created_at: string
+        }
+        Insert: {
+          id?: string
+          actor_id?: string | null
+          actor_email?: string | null
+          action: string
+          target_type?: string | null
+          target_id?: string | null
+          details?: Json
+          ip_address?: string | null
+          user_agent?: string | null
+          created_at?: string
+        }
+        Update: {
+          id?: string
+          actor_id?: string | null
+          actor_email?: string | null
+          action?: string
+          target_type?: string | null
+          target_id?: string | null
+          details?: Json
+          ip_address?: string | null
+          user_agent?: string | null
+          created_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "platform_audit_logs_actor_id_fkey"
+            columns: ["actor_id"]
+            referencedRelation: "profiles"
+            referencedColumns: ["id"]
+          }
+        ]
       }
     }
-    Views: {
-      [_ in never]: never
-    }
+    Views: {}
     Functions: {
-      [_ in never]: never
-    }
-    Enums: {
-      [_ in never]: never
-    }
-    CompositeTypes: {
-      [_ in never]: never
-    }
-  }
-}
-
-type DatabaseWithoutInternals = Omit<Database, "__InternalSupabase">
-
-type DefaultSchema = DatabaseWithoutInternals[Extract<keyof Database, "public">]
-
-export type Tables<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof (DefaultSchema["Tables"] & DefaultSchema["Views"])
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-        DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? (DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"] &
-      DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Views"])[TableName] extends {
-      Row: infer R
-    }
-    ? R
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])
-    ? (DefaultSchema["Tables"] &
-        DefaultSchema["Views"])[DefaultSchemaTableNameOrOptions] extends {
-        Row: infer R
+      clean_database_completely: {
+        Args: Record<string, never>
+        Returns: Json
       }
-      ? R
-      : never
-    : never
-
-export type TablesInsert<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Insert: infer I
-    }
-    ? I
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Insert: infer I
+      create_order_with_validation: {
+        Args: {
+          p_table_token: string
+          p_items: Json
+          p_customer_name?: string
+          p_customer_phone?: string
+          p_special_requests?: string
+          p_is_takeaway?: boolean
+        }
+        Returns: Json
       }
-      ? I
-      : never
-    : never
-
-export type TablesUpdate<
-  DefaultSchemaTableNameOrOptions extends
-    | keyof DefaultSchema["Tables"]
-    | { schema: keyof DatabaseWithoutInternals },
-  TableName extends DefaultSchemaTableNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"]
-    : never = never,
-> = DefaultSchemaTableNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[DefaultSchemaTableNameOrOptions["schema"]]["Tables"][TableName] extends {
-      Update: infer U
-    }
-    ? U
-    : never
-  : DefaultSchemaTableNameOrOptions extends keyof DefaultSchema["Tables"]
-    ? DefaultSchema["Tables"][DefaultSchemaTableNameOrOptions] extends {
-        Update: infer U
+      create_organization_with_branch: {
+        Args: {
+          p_organization_name: string
+          p_branch_name: string
+          p_branch_slug: string
+          p_owner_email: string
+          p_owner_full_name: string
+          p_table_count?: number
+        }
+        Returns: Json
       }
-      ? U
-      : never
-    : never
-
-export type Enums<
-  DefaultSchemaEnumNameOrOptions extends
-    | keyof DefaultSchema["Enums"]
-    | { schema: keyof DatabaseWithoutInternals },
-  EnumName extends DefaultSchemaEnumNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
+    }
+    Enums: {}
+    CompositeTypes: {}
   }
-    ? keyof DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"]
-    : never = never,
-> = DefaultSchemaEnumNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
 }
-  ? DatabaseWithoutInternals[DefaultSchemaEnumNameOrOptions["schema"]]["Enums"][EnumName]
-  : DefaultSchemaEnumNameOrOptions extends keyof DefaultSchema["Enums"]
-    ? DefaultSchema["Enums"][DefaultSchemaEnumNameOrOptions]
-    : never
-
-export type CompositeTypes<
-  PublicCompositeTypeNameOrOptions extends
-    | keyof DefaultSchema["CompositeTypes"]
-    | { schema: keyof DatabaseWithoutInternals },
-  CompositeTypeName extends PublicCompositeTypeNameOrOptions extends {
-    schema: keyof DatabaseWithoutInternals
-  }
-    ? keyof DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"]
-    : never = never,
-> = PublicCompositeTypeNameOrOptions extends {
-  schema: keyof DatabaseWithoutInternals
-}
-  ? DatabaseWithoutInternals[PublicCompositeTypeNameOrOptions["schema"]]["CompositeTypes"][CompositeTypeName]
-  : PublicCompositeTypeNameOrOptions extends keyof DefaultSchema["CompositeTypes"]
-    ? DefaultSchema["CompositeTypes"][PublicCompositeTypeNameOrOptions]
-    : never
-
-export const Constants = {
-  public: {
-    Enums: {},
-  },
-} as const

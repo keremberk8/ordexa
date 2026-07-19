@@ -33,14 +33,14 @@ function LoginContent() {
     if (result.ok) {
       const data = result.data;
       
-      // If cafe login, ensure admin profile exists
-      if (data.role === 'cafe_admin' && data.cafeId) {
+      // If branch login, ensure admin profile exists
+      if (data.role === 'branch_admin' && data.branchId) {
         try {
           const setupResponse = await fetch('/api/auth/setup-admin', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ 
-              cafeId: data.cafeId,
+              branchId: data.branchId,
               email: 'admin@admin.com',
               password: password
             })
@@ -62,13 +62,13 @@ function LoginContent() {
       }
       
       // Set auth cookie
-      document.cookie = `auth-token=${data.cafeId || 'super_admin'}; path=/; max-age=86400`;
+      document.cookie = `auth-token=${data.branchId || 'super_admin'}; path=/; max-age=86400`;
       
       // Redirect based on role
       if (data.role === 'super_admin') {
         router.push('/admin/super');
-      } else if (data.role === 'cafe_admin' && data.cafeId) {
-        router.push(`/admin/orders?cafe_id=${data.cafeId}`);
+      } else if (data.role === 'branch_admin' && data.branchId) {
+        router.push(`/admin/orders?branch_id=${data.branchId}`);
       } else {
         router.push('/admin/orders');
       }

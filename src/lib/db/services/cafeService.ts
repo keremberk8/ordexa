@@ -5,33 +5,31 @@ import { ServiceResult, ServiceError } from '../types';
 import { executeQuery } from './base';
 
 // Zod schema for cafeId validation
-const CafeIdSchema = z.string().uuid('Invalid cafe ID format');
+const CafeIdSchema = z.string().uuid('Invalid branch ID format');
 
-// Cafe type from database
-type CafeRow = Database['public']['Tables']['cafes']['Row'];
+// Cafe type from database (linked to branches table)
+type BranchRow = Database['public']['Tables']['branches']['Row'];
 
-// Selected cafe fields for public queries
+// Selected fields for public queries
 export type CafePublicSelect = Pick<
-  CafeRow,
+  BranchRow,
   'id' | 'name' | 'slug' | 'description' | 'address' | 'phone' | 'email' | 'logo_url' | 'cover_image_url' | 'currency' | 'tax_rate' | 'show_tax' | 'is_active' | 'settings'
 >;
 
-// Selected cafe fields for admin queries
+// Selected fields for admin queries
 export type CafeAdminSelect = Pick<
-  CafeRow,
+  BranchRow,
   'id' | 'name' | 'slug' | 'description' | 'address' | 'phone' | 'email' | 'logo_url' | 'cover_image_url' | 'currency' | 'tax_rate' | 'show_tax' | 'is_active' | 'is_paid' | 'created_at' | 'updated_at'
 >;
 
 /**
- * Get cafe by slug (for dynamic routing)
- * @param slug - The slug of the cafe
- * @returns ServiceResult with cafe or error
+ * Get branch by slug (for dynamic routing)
  */
 export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafePublicSelect>> {
   if (!slug || slug.trim() === '') {
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
-      message: 'Cafe slug is required',
+      message: 'Branch slug is required',
       details: null,
     };
     return { ok: false, error };
@@ -40,20 +38,20 @@ export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafePub
   try {
     const supabase = createClient();
 
-    const data = await executeQuery(
+    const data = await executeQuery<CafePublicSelect>(
       supabase
-        .from('cafes')
+        .from('branches')
         .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
         .eq('slug', slug)
-        .is('deleted_at', null)
+        .eq('is_active', true)
         .single()
     );
 
-    return { ok: true, data: data as CafePublicSelect };
+    return { ok: true, data };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: error instanceof Error ? error.message : 'Failed to fetch cafe',
+      message: error instanceof Error ? error.message : 'Failed to fetch branch',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -61,9 +59,7 @@ export async function getCafeBySlug(slug: string): Promise<ServiceResult<CafePub
 }
 
 /**
- * Get cafe by ID
- * @param cafeId - The UUID of the cafe
- * @returns ServiceResult with cafe or error
+ * Get branch by ID
  */
 export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePublicSelect>> {
   const validationResult = CafeIdSchema.safeParse(cafeId);
@@ -71,7 +67,7 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
   if (!validationResult.success) {
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
-      message: 'Invalid cafe ID format',
+      message: 'Invalid branch ID format',
       details: validationResult.error.errors,
     };
     return { ok: false, error };
@@ -80,20 +76,20 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
   try {
     const supabase = createClient();
 
-    const data = await executeQuery(
+    const data = await executeQuery<CafePublicSelect>(
       supabase
-        .from('cafes')
+        .from('branches')
         .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
         .eq('id', cafeId)
-        .is('deleted_at', null)
+        .eq('is_active', true)
         .single()
     );
 
-    return { ok: true, data: data as CafePublicSelect };
+    return { ok: true, data };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: error instanceof Error ? error.message : 'Failed to fetch cafe',
+      message: error instanceof Error ? error.message : 'Failed to fetch branch',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -101,56 +97,48 @@ export async function getCafeById(cafeId: string): Promise<ServiceResult<CafePub
 }
 
 /**
- * Get cafe by ID or slug (smart detection)
- * @param identifier - Either a UUID or a slug string
- * @returns ServiceResult with cafe or error
+ * Get branch by ID or slug (smart detection)
  */
 export async function getCafeByIdOrSlug(identifier: string): Promise<ServiceResult<CafePublicSelect>> {
   if (!identifier || identifier.trim() === '') {
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
-      message: 'Cafe identifier is required',
+      message: 'Branch identifier is required',
       details: null,
     };
     return { ok: false, error };
   }
 
+  const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+  const isUUID = uuidRegex.test(identifier);
+
   try {
     const supabase = createClient();
-
-    // Check if identifier is a UUID format
-    const uuidRegex = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-    const isUUID = uuidRegex.test(identifier);
-
-    let data;
+    let data: CafePublicSelect;
 
     if (isUUID) {
-      console.log('Querying cafe by UUID:', identifier);
-      data = await executeQuery(
+      data = await executeQuery<CafePublicSelect>(
         supabase
-          .from('cafes')
+          .from('branches')
           .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
           .eq('id', identifier)
-          .is('deleted_at', null)
           .single()
       );
     } else {
-      console.log('Querying cafe by slug:', identifier);
-      data = await executeQuery(
+      data = await executeQuery<CafePublicSelect>(
         supabase
-          .from('cafes')
+          .from('branches')
           .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
           .eq('slug', identifier)
-          .is('deleted_at', null)
           .single()
       );
     }
 
-    return { ok: true, data: data as CafePublicSelect };
+    return { ok: true, data };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: isUUID ? 'Cafe not found by ID' : 'Cafe not found by slug',
+      message: isUUID ? 'Branch not found by ID' : 'Branch not found by slug',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
@@ -158,10 +146,7 @@ export async function getCafeByIdOrSlug(identifier: string): Promise<ServiceResu
 }
 
 /**
- * Update cafe by ID
- * @param cafeId - The UUID of the cafe
- * @param updates - The fields to update
- * @returns ServiceResult with updated cafe or error
+ * Update branch by ID
  */
 export async function updateCafe(cafeId: string, updates: {
   name?: string;
@@ -180,10 +165,9 @@ export async function updateCafe(cafeId: string, updates: {
   const validationResult = CafeIdSchema.safeParse(cafeId);
   
   if (!validationResult.success) {
-    console.error('Invalid cafe ID format for update:', cafeId, validationResult.error.errors);
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
-      message: 'Invalid cafe ID format',
+      message: 'Invalid branch ID format',
       details: validationResult.error.errors,
     };
     return { ok: false, error };
@@ -192,40 +176,44 @@ export async function updateCafe(cafeId: string, updates: {
   try {
     const supabase = createClient();
 
-    console.log('Updating cafe with ID:', cafeId, 'Updates:', updates);
-
-    const data = await executeQuery(
+    const data = await executeQuery<CafePublicSelect>(
       supabase
-        .from('cafes')
+        .from('branches')
         .update(updates)
         .eq('id', cafeId)
         .select('id, name, slug, description, address, phone, email, logo_url, cover_image_url, currency, tax_rate, show_tax, is_active, settings')
         .single()
     );
 
-    console.log('Cafe updated successfully:', data);
-    return { ok: true, data: data as CafePublicSelect };
+    return { ok: true, data };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',
-      message: error instanceof Error ? error.message : 'Failed to update cafe',
+      message: error instanceof Error ? error.message : 'Failed to update branch',
       details: error instanceof Error ? error.message : String(error),
     };
     return { ok: false, error: serviceError };
   }
 }
 
+interface TableFetchResult {
+  id: string;
+  table_number: string;
+  name: string | null;
+  capacity: number | null;
+  location: string | null;
+  branch_id: string;
+  public_token: string;
+}
+
 /**
- * Get table by cafe slug and table number
- * @param cafeSlug - The slug of the cafe
- * @param tableNumber - The table number
- * @returns ServiceResult with table or error
+ * Get table by branch slug and table number
  */
-export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNumber: string): Promise<ServiceResult<{ id: string; table_number: string; name: string | null; capacity: number | null; location: string | null; cafe_id: string }>> {
+export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNumber: string): Promise<ServiceResult<TableFetchResult>> {
   if (!cafeSlug || cafeSlug.trim() === '') {
     const error: ServiceError = {
       code: 'VALIDATION_ERROR',
-      message: 'Cafe slug is required',
+      message: 'Branch slug is required',
       details: null,
     };
     return { ok: false, error };
@@ -243,29 +231,30 @@ export async function getTableByCafeSlugAndTableNumber(cafeSlug: string, tableNu
   try {
     const supabase = createClient();
 
-    const cafeData = await executeQuery(
+    const branchData = await executeQuery<{ id: string }>(
       supabase
-        .from('cafes')
+        .from('branches')
         .select('id')
         .eq('slug', cafeSlug)
-        .is('deleted_at', null)
+        .eq('is_active', true)
         .single()
     );
 
-    const cafeId = cafeData.id;
+    if (!branchData) {
+      throw new Error('Branch not found');
+    }
 
-    const tableData = await executeQuery(
+    const tableData = await executeQuery<TableFetchResult>(
       supabase
         .from('tables')
-        .select('id, table_number, name, capacity, location, cafe_id')
-        .eq('cafe_id', cafeId)
+        .select('id, table_number, name, capacity, location, branch_id, public_token')
+        .eq('branch_id', branchData.id)
         .eq('table_number', tableNumber)
         .eq('is_active', true)
-        .is('deleted_at', null)
         .single()
     );
 
-    return { ok: true, data: tableData as { id: string; table_number: string; name: string | null; capacity: number | null; location: string | null; cafe_id: string } };
+    return { ok: true, data: tableData };
   } catch (error) {
     const serviceError: ServiceError = {
       code: 'DATABASE_ERROR',

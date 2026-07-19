@@ -5,19 +5,18 @@ import { ServiceResult, ServiceError } from '../types';
 type CouponRow = Database['public']['Tables']['coupons']['Row'];
 
 export interface CreateCouponInput {
-  cafeId: string;
+  cafeId?: string; // support legacy key name
+  branchId?: string;
   code: string;
-  discountType: 'fixed' | 'percentage';
-  discountValue: number;
+  discountAmount: number;
   minOrderAmount?: number;
-  maxDiscountAmount?: number;
-  usageLimit?: number;
-  validFrom?: string;
-  validUntil?: string;
+  maxUsages?: number;
+  expiryDate?: string;
 }
 
 export interface ValidateCouponInput {
-  cafeId: string;
+  cafeId?: string;
+  branchId?: string;
   code: string;
   orderAmount: number;
 }
@@ -29,15 +28,15 @@ export interface CouponDiscount {
 }
 
 /**
- * Get coupons for a cafe
+ * Get coupons for a branch
  */
-export async function getCouponsByCafe(cafeId: string): Promise<ServiceResult<CouponRow[]>> {
+export async function getCouponsByCafe(branchId: string): Promise<ServiceResult<CouponRow[]>> {
   const supabase = createClient();
 
   const { data, error } = await supabase
     .from('coupons')
     .select('*')
-    .eq('cafe_id', cafeId)
+    .eq('branch_id', branchId)
     .order('created_at', { ascending: false });
 
   if (error) {
@@ -57,19 +56,22 @@ export async function getCouponsByCafe(cafeId: string): Promise<ServiceResult<Co
  */
 export async function createCoupon(input: CreateCouponInput): Promise<ServiceResult<CouponRow>> {
   const supabase = createClient();
+  const targetBranchId = input.branchId || input.cafeId;
+
+  if (!targetBranchId) {
+    return { ok: false, error: { code: 'VALIDATION_ERROR', message: 'Branch ID is required' } };
+  }
 
   const { data, error } = await supabase
     .from('coupons')
     .insert({
-      cafe_id: input.cafeId,
+      branch_id: targetBranchId,
       code: input.code.toUpperCase(),
-      discount_type: input.discountType,
-      discount_value: input.discountValue,
+      discount_amount: input.discountAmount,
       min_order_amount: input.minOrderAmount || 0,
-      max_discount_amount: input.maxDiscountAmount || null,
-      usage_limit: input.usageLimit || null,
-      valid_from: input.validFrom || null,
-      valid_until: input.validUntil || null,
+      max_usages: input.maxUsages || 100,
+      expiry_date: input.expiryDate || null,
+      is_active: true
     })
     .select()
     .single();
@@ -91,11 +93,16 @@ export async function createCoupon(input: CreateCouponInput): Promise<ServiceRes
  */
 export async function validateCoupon(input: ValidateCouponInput): Promise<ServiceResult<CouponDiscount>> {
   const supabase = createClient();
+  const targetBranchId = input.branchId || input.cafeId;
+
+  if (!targetBranchId) {
+    return { ok: false, error: { code: 'VALIDATION_ERROR', message: 'Branch ID is required' } };
+  }
 
   const { data: coupon, error } = await supabase
     .from('coupons')
     .select('*')
-    .eq('cafe_id', input.cafeId)
+    .eq('branch_id', targetBranchId)
     .eq('code', input.code.toUpperCase())
     .eq('is_active', true)
     .single();
@@ -117,17 +124,9 @@ export async function validateCoupon(input: ValidateCouponInput): Promise<Servic
     return { ok: false, error: serviceError };
   }
 
-  // Check if coupon is within valid date range
+  // Check if coupon is expired
   const now = new Date();
-  if (coupon.valid_from && new Date(coupon.valid_from) > now) {
-    const serviceError: ServiceError = {
-      code: 'COUPON_NOT_STARTED',
-      message: 'Kupon henüz geçerli değil',
-    };
-    return { ok: false, error: serviceError };
-  }
-
-  if (coupon.valid_until && new Date(coupon.valid_until) < now) {
+  if (coupon.expiry_date && new Date(coupon.expiry_date) < now) {
     const serviceError: ServiceError = {
       code: 'COUPON_EXPIRED',
       message: 'Kupon süresi dolmuş',
@@ -136,7 +135,9 @@ export async function validateCoupon(input: ValidateCouponInput): Promise<Servic
   }
 
   // Check usage limit
-  if (coupon.usage_limit && coupon.used_count >= coupon.usage_limit) {
+  const usagesCount = coupon.usages_count || 0;
+  const maxUsages = coupon.max_usages || 0;
+  if (maxUsages > 0 && usagesCount >= maxUsages) {
     const serviceError: ServiceError = {
       code: 'USAGE_LIMIT_EXCEEDED',
       message: 'Kupon kullanım limiti dolmuş',
@@ -145,17 +146,7 @@ export async function validateCoupon(input: ValidateCouponInput): Promise<Servic
   }
 
   // Calculate discount
-  let discountAmount = 0;
-  if (coupon.discount_type === 'fixed') {
-    discountAmount = coupon.discount_value;
-  } else {
-    discountAmount = (input.orderAmount * coupon.discount_value) / 100;
-  }
-
-  // Apply max discount limit
-  if (coupon.max_discount_amount && discountAmount > coupon.max_discount_amount) {
-    discountAmount = coupon.max_discount_amount;
-  }
+  let discountAmount = Number(coupon.discount_amount);
 
   // Ensure discount doesn't exceed order amount
   if (discountAmount > input.orderAmount) {
@@ -180,18 +171,17 @@ export async function validateCoupon(input: ValidateCouponInput): Promise<Servic
 export async function incrementCouponUsage(couponId: string): Promise<ServiceResult<void>> {
   const supabase = createClient();
 
-  // First get current count
   const { data: currentData } = await supabase
     .from('coupons')
-    .select('used_count')
+    .select('usages_count')
     .eq('id', couponId)
     .single();
 
-  const currentCount = currentData?.used_count || 0;
+  const currentCount = currentData?.usages_count || 0;
 
   const { error } = await supabase
     .from('coupons')
-    .update({ used_count: currentCount + 1 })
+    .update({ usages_count: currentCount + 1 })
     .eq('id', couponId);
 
   if (error) {
@@ -207,7 +197,7 @@ export async function incrementCouponUsage(couponId: string): Promise<ServiceRes
 }
 
 /**
- * Delete a coupon (soft delete by setting is_active to false)
+ * Delete a coupon
  */
 export async function deleteCoupon(couponId: string): Promise<ServiceResult<void>> {
   const supabase = createClient();
