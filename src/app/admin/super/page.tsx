@@ -24,7 +24,7 @@ function SuperAdminContent() {
   const [branchForm, setBranchForm] = useState({
     slug: '',
     name: '',
-    initialPassword: '123456',
+    initialPassword: '',
   });
 
   const [creating, setCreating] = useState(false);
@@ -60,7 +60,7 @@ function SuperAdminContent() {
     const result = await createBranch(input);
 
     if (result.ok) {
-      setBranchForm({ slug: '', name: '', initialPassword: '123456' });
+      setBranchForm({ slug: '', name: '', initialPassword: '' });
       setDialogOpen(false);
       fetchBranches();
     } else {
@@ -77,7 +77,6 @@ function SuperAdminContent() {
   const handleToggleStatus = async (branchId: string, currentStatus: boolean) => {
     const result = await toggleBranchStatus(branchId, !currentStatus);
     if (result.ok) {
-      // Refresh branches list
       fetchBranches();
     } else {
       setError(result.error.message);
@@ -174,10 +173,11 @@ function SuperAdminContent() {
                 <div>
                   <Label>İlk Şifre</Label>
                   <Input
+                    type="password"
                     value={branchForm.initialPassword}
                     onChange={(e) => setBranchForm({ ...branchForm, initialPassword: e.target.value })}
                     required
-                    placeholder="Varsayılan: 123456"
+                    placeholder="Geçici şifre belirleyin"
                   />
                 </div>
                 {error && (
@@ -225,15 +225,7 @@ function SuperAdminContent() {
               <TableHeader>
                 <TableRow>
                   <TableHead className="w-12">
-                    <input
-                      type="checkbox"
-                      className="rounded"
-                      onChange={(e) => {
-                        const checked = e.target.checked;
-                        const selectedIds = checked ? branches.map(c => c.id) : [];
-                        setSelectedBranches(selectedIds);
-                      }}
-                    />
+                    <input type="checkbox" className="rounded" onChange={(e) => setSelectedBranches(e.target.checked ? branches.map(c => c.id) : [])} />
                   </TableHead>
                   <TableHead>Şube Adı</TableHead>
                   <TableHead>Slug</TableHead>
@@ -251,69 +243,21 @@ function SuperAdminContent() {
                         type="checkbox"
                         className="rounded"
                         checked={selectedBranches.includes(branch.id)}
-                        onChange={(e) => {
-                          if (e.target.checked) {
-                            setSelectedBranches([...selectedBranches, branch.id]);
-                          } else {
-                            setSelectedBranches(selectedBranches.filter(id => id !== branch.id));
-                          }
-                        }}
+                        onChange={(e) => e.target.checked ? setSelectedBranches([...selectedBranches, branch.id]) : setSelectedBranches(selectedBranches.filter(id => id !== branch.id))}
                       />
                     </TableCell>
                     <TableCell className="font-medium">{branch.name}</TableCell>
                     <TableCell>{branch.slug}</TableCell>
-                    <TableCell>
-                      <Badge variant={branch.is_active ? 'default' : 'secondary'}>
-                        {branch.is_active ? 'Aktif' : 'Pasif'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <Badge variant={branch.is_paid ? 'default' : 'destructive'}>
-                        {branch.is_paid ? 'Ödendi' : 'Bekliyor'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell>
-                      {new Date(branch.created_at).toLocaleDateString('tr-TR')}
-                    </TableCell>
+                    <TableCell><Badge variant={branch.is_active ? 'default' : 'secondary'}>{branch.is_active ? 'Aktif' : 'Pasif'}</Badge></TableCell>
+                    <TableCell><Badge variant={branch.is_paid ? 'default' : 'destructive'}>{branch.is_paid ? 'Ödendi' : 'Bekliyor'}</Badge></TableCell>
+                    <TableCell>{new Date(branch.created_at).toLocaleDateString('tr-TR')}</TableCell>
                     <TableCell>
                       <div className="flex gap-2 flex-wrap">
-                        <Button
-                          size="sm"
-                          variant={branch.is_active ? 'destructive' : 'default'}
-                          onClick={() => handleToggleStatus(branch.id, branch.is_active)}
-                        >
-                          {branch.is_active ? 'Pasif Yap' : 'Aktif Yap'}
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/admin/settings?branch_id=${branch.id}`)}
-                          className="gap-1"
-                        >
-                          ⚙️ Ayarlar
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          onClick={() => router.push(`/admin/menu?branch_id=${branch.id}`)}
-                          className="gap-1"
-                        >
-                          📋 Menü
-                        </Button>
-                        <Button
-                          size="sm"
-                          onClick={() => handleImpersonate(branch.id, branch.slug)}
-                          className="gap-1"
-                        >
-                          👁️ Denetle
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="destructive"
-                          onClick={() => handleDeleteBranch(branch.id, branch.name)}
-                        >
-                          🗑️ Sil
-                        </Button>
+                        <Button size="sm" variant={branch.is_active ? 'destructive' : 'default'} onClick={() => handleToggleStatus(branch.id, branch.is_active)}>{branch.is_active ? 'Pasif Yap' : 'Aktif Yap'}</Button>
+                        <Button size="sm" variant="outline" onClick={() => router.push(`/admin/settings?branch_id=${branch.id}`)} className="gap-1">⚙️ Ayarlar</Button>
+                        <Button size="sm" variant="outline" onClick={() => router.push(`/admin/menu?branch_id=${branch.id}`)} className="gap-1">📋 Menü</Button>
+                        <Button size="sm" onClick={() => handleImpersonate(branch.id, branch.slug)} className="gap-1">👁️ Denetle</Button>
+                        <Button size="sm" variant="destructive" onClick={() => handleDeleteBranch(branch.id, branch.name)}>🗑️ Sil</Button>
                       </div>
                     </TableCell>
                   </TableRow>
@@ -328,9 +272,5 @@ function SuperAdminContent() {
 }
 
 export default function SuperAdminPage() {
-  return (
-    <Suspense fallback={<div>Yükleniyor...</div>}>
-      <SuperAdminContent />
-    </Suspense>
-  );
+  return <Suspense fallback={<div>Yükleniyor...</div>}><SuperAdminContent /></Suspense>;
 }
