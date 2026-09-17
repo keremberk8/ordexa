@@ -8,6 +8,8 @@ Modern kafe operasyonlarını müşteri siparişinden mutfak ve yönetim panelle
 
 <img src="docs/architecture.svg" alt="Ordexa mimarisi" width="900">
 
+<img src="docs/order-flow.svg" alt="Ordexa order animation" width="900">
+
 </div>
 
 ---
@@ -63,6 +65,7 @@ ordexa/
 ├── src/
 ├── supabase/
 ├── docs/architecture.svg
+├── docs/order-flow.svg
 ├── public/
 ├── .env.local.example
 └── README.md
