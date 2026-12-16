@@ -3,9 +3,9 @@
 import Link from "next/link"
 import { Button } from "@/components/ui/button"
 import { Badge } from "@/components/ui/badge"
-import { usePathname } from "next/navigation"
-import { useRouter } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 import { useState } from "react"
+import { logout } from "@/lib/db/services/authService"
 
 interface SidebarProps {
   cartCount?: number
@@ -23,19 +23,23 @@ export function Sidebar({ cartCount = 0, onCartClick, isAdmin = false, tableNumb
   const router = useRouter()
   const [isOpen, setIsOpen] = useState(false)
   
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logout()
+    document.cookie = 'auth-token=; path=/; max-age=0'
+    router.refresh()
     router.push('/admin/login')
   }
   
+  const branchQuery = cafeId ? `?branch_id=${cafeId}` : ''
   const adminLinks = [
-    { href: `/admin/menu?branch_id=${cafeId}`, label: 'Menü Yönetimi' },
-    { href: `/admin/orders?branch_id=${cafeId}`, label: 'Siparişler' },
-    { href: `/admin/tables?branch_id=${cafeId}`, label: 'Masalar' },
-    { href: `/admin/kitchen?branch_id=${cafeId}`, label: 'Mutfak' },
-    { href: `/admin/bar?branch_id=${cafeId}`, label: 'Bar' },
-    { href: `/admin/waiter?branch_id=${cafeId}`, label: 'Garson' },
-    { href: `/admin/analytics?branch_id=${cafeId}`, label: 'Analitik' },
-    { href: `/admin/settings?branch_id=${cafeId}`, label: 'Ayarlar' },
+    { href: `/admin/menu${branchQuery}`, label: 'Menü Yönetimi' },
+    { href: `/admin/orders${branchQuery}`, label: 'Siparişler' },
+    { href: `/admin/tables${branchQuery}`, label: 'Masalar' },
+    { href: `/admin/kitchen${branchQuery}`, label: 'Mutfak' },
+    { href: `/admin/bar${branchQuery}`, label: 'Bar' },
+    { href: `/admin/waiter${branchQuery}`, label: 'Garson' },
+    { href: `/admin/analytics${branchQuery}`, label: 'Analitik' },
+    { href: `/admin/settings${branchQuery}`, label: 'Ayarlar' },
   ]
   
   return (

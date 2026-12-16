@@ -1,13 +1,13 @@
-import { createClient } from '@/lib/supabase/client';
+import { createClient } from '@/lib/supabase/server';
 import { NextResponse } from 'next/server';
 
 export async function POST(request: Request) {
   try {
     const supabase = createClient();
     
-    // 1. Check auth session
-    const { data: { session }, error: sessionError } = await supabase.auth.getSession();
-    if (sessionError || !session) {
+    // 1. Check auth user
+    const { data: { user }, error: userError } = await supabase.auth.getUser();
+    if (userError || !user) {
       return NextResponse.json({ error: 'Unauthorized' }, { status: 401 });
     }
     
@@ -15,7 +15,7 @@ export async function POST(request: Request) {
     const { data: profile, error: profileError } = await supabase
       .from('profiles')
       .select('is_platform_admin')
-      .eq('id', session.user.id)
+      .eq('id', user.id)
       .single();
     
     if (profileError || !profile || !profile.is_platform_admin) {

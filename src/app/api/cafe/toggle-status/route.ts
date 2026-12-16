@@ -1,20 +1,20 @@
 import { NextResponse } from 'next/server';
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
-    const { cafeId, isActive } = await request.json();
+    const supabase = createClient();
+    const { branchId, cafeId, isActive } = await request.json();
+    const targetBranchId = branchId || cafeId;
 
-    if (!cafeId) {
-      return NextResponse.json({ error: 'Cafe ID zorunludur' }, { status: 400 });
+    if (!targetBranchId) {
+      return NextResponse.json({ error: 'Branch ID zorunludur' }, { status: 400 });
     }
 
     const { error } = await supabase
-      .from('cafes')
+      .from('branches')
       .update({ is_active: isActive })
-      .eq('id', cafeId);
+      .eq('id', targetBranchId);
 
     if (error) throw error;
 

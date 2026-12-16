@@ -1,14 +1,14 @@
 import { NextResponse } from 'next/server';
-import { createRouteHandlerClient } from '@supabase/auth-helpers-nextjs';
-import { cookies } from 'next/headers';
+import { createClient } from '@/lib/supabase/server';
 
 export async function POST(request: Request) {
   try {
-    const supabase = createRouteHandlerClient({ cookies });
-    const { products, cafeId } = await request.json();
+    const supabase = createClient();
+    const { products, branchId, cafeId } = await request.json();
+    const targetBranchId = branchId || cafeId;
 
-    if (!products || !Array.isArray(products) || products.length === 0 || !cafeId) {
-      return NextResponse.json({ error: 'Veri seti veya Cafe ID eksik', created: 0 }, { status: 400 });
+    if (!products || !Array.isArray(products) || products.length === 0 || !targetBranchId) {
+      return NextResponse.json({ error: 'Veri seti veya Şube ID eksik', created: 0 }, { status: 400 });
     }
 
     const uniqueCategories = Array.from(new Set(products.map(p => p.category || p.category_name || p.kategori)));
@@ -18,7 +18,7 @@ export async function POST(request: Request) {
       const { data: catData } = await supabase
         .from('categories')
         .select('id')
-        .eq('cafe_id', cafeId)
+        .eq('branch_id', targetBranchId)
         .eq('name', catName)
         .maybeSingle();
 
@@ -27,7 +27,7 @@ export async function POST(request: Request) {
       } else {
         const { data: newCat, error: insCatErr } = await supabase
           .from('categories')
-          .insert({ name: catName, cafe_id: cafeId })
+          .insert({ name: catName, branch_id: targetBranchId })
           .select('id')
           .single();
           
@@ -42,7 +42,7 @@ export async function POST(request: Request) {
       stock: Number(p.stock) || 0,
       icon: p.icon || '🍽️',
       category_id: categoryMap[p.category || p.category_name || p.kategori],
-      cafe_id: cafeId
+      branch_id: targetBranchId
     }));
 
     const { data: insertedData, error: prodError } = await supabase

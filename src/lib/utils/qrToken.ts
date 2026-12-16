@@ -24,34 +24,23 @@ export async function validateTableToken(token: string): Promise<{
 }> {
   try {
     const supabase = createClient();
-    
-    // Parse token format: BRANCH-TABLE-RANDOM
-    const parts = token.split('-');
-    if (parts.length !== 3) {
+
+    if (!token || token.trim() === '') {
       return { valid: false, error: 'Invalid token format' };
     }
-    
-    const [branchShort, tableNumber, random] = parts;
-    
-    // Find table by matching the pattern
-    const { data: tables, error } = await supabase
+
+    // Query directly by unique qr_token (avoids invalid UUID ILIKE queries)
+    const { data: table, error } = await supabase
       .from('tables')
-      .select('*, branches!inner(id, slug)')
-      .ilike('id', `${branchShort}%`)
-      .eq('table_number', tableNumber)
-      .limit(1);
-    
-    if (error || !tables || tables.length === 0) {
+      .select('id, branch_id, table_number, qr_token, is_active, branches!inner(id, slug)')
+      .eq('qr_token', token)
+      .eq('is_active', true)
+      .maybeSingle();
+
+    if (error || !table) {
       return { valid: false, error: 'Table not found' };
     }
-    
-    const table = tables[0];
-    
-    // Verify the full token matches (in case we stored it)
-    if (table.qr_token !== token) {
-      return { valid: false, error: 'Invalid token' };
-    }
-    
+
     return {
       valid: true,
       branchId: table.branch_id,

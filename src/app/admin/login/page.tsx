@@ -32,38 +32,11 @@ function LoginContent() {
 
     if (result.ok) {
       const data = result.data;
-      
-      // If branch login, ensure admin profile exists
-      if (data.role === 'branch_admin' && data.branchId) {
-        try {
-          const setupResponse = await fetch('/api/auth/setup-admin', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ 
-              branchId: data.branchId,
-              email: 'admin@admin.com',
-              password: password
-            })
-          });
-          
-          if (!setupResponse.ok) {
-            const errorData = await setupResponse.json();
-            console.error('Admin setup failed:', errorData);
-            setError('Admin profili oluşturulamadı, lütfen veritabanı bağlantısını kontrol edin');
-            setLoading(false);
-            return;
-          }
-        } catch (setupError) {
-          console.error('Admin setup error:', setupError);
-          setError('Admin profili oluşturulamadı, lütfen veritabanı bağlantısını kontrol edin');
-          setLoading(false);
-          return;
-        }
-      }
-      
-      // Set auth cookie
+
+      // Set legacy cookie for any client-side checks and refresh server/middleware state
       document.cookie = `auth-token=${data.branchId || 'super_admin'}; path=/; max-age=86400`;
-      
+      router.refresh();
+
       // Redirect based on role
       if (data.role === 'super_admin') {
         router.push('/admin/super');

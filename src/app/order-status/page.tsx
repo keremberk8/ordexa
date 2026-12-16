@@ -197,7 +197,7 @@ function OrderStatusContent() {
             <h3 className="text-xl font-semibold mb-2">Hata</h3>
             <p className="text-muted-foreground">{error || 'Sipariş bulunamadı'}</p>
             <Button 
-              onClick={() => router.push(`/?branch_id=${branchId}&table_id=${tableId}`)}
+              onClick={() => router.push(branchSlug && tableNumber ? `/${branchSlug}/${tableNumber}` : `/?branch_id=${branchId}&table_id=${tableId}`)}
               className="mt-4"
             >
               Menüye Dön

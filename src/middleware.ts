@@ -15,8 +15,8 @@ export async function middleware(request: NextRequest) {
     return response;
   }
 
-  // Exclude new QR token route: /order/[publicToken]
-  if (pathname.startsWith('/order/') || pathname === '/order-status') {
+  // Exclude new QR token routes: /table/[token], /order/[publicToken], /order-status
+  if (pathname.startsWith('/table/') || pathname.startsWith('/order/') || pathname === '/order-status') {
     return response;
   }
 

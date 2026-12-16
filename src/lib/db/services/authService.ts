@@ -1,7 +1,6 @@
 'use server';
 
-import { createClient } from '@/lib/supabase/client';
-import { supabaseAdmin } from '@/lib/supabase/admin';
+import { createClient } from '@/lib/supabase/server';
 import { Database } from '@/types/supabase';
 import { ServiceResult, ServiceError } from '../types';
 
@@ -41,19 +40,29 @@ export interface LoginResult {
 export async function login(input: LoginInput): Promise<ServiceResult<LoginResult>> {
   const supabase = createClient();
 
-  // If input doesn't look like an email, assume it is a slug and use legacy email mapping
-  let email = input.username;
-  if (!email.includes('@')) {
-    email = `${input.username.toLowerCase()}@cafe.local`;
-  }
+  const rawUsername = input.username.trim();
+  const candidates = rawUsername.includes('@')
+    ? [rawUsername]
+    : [`${rawUsername.toLowerCase()}@cafe.local`, `${rawUsername.toLowerCase()}@admin.com`];
 
   try {
-    const { data: authData, error: authError } = await supabase.auth.signInWithPassword({
-      email,
-      password: input.password,
-    });
+    let authData: { user: any } | null = null;
+    let authError: { message?: string } | null = null;
 
-    if (authError || !authData.user) {
+    for (const email of candidates) {
+      const res = await supabase.auth.signInWithPassword({
+        email,
+        password: input.password,
+      });
+      if (!res.error && res.data.user) {
+        authData = res.data;
+        authError = null;
+        break;
+      }
+      authError = res.error;
+    }
+
+    if (authError || !authData?.user) {
       const serviceError: ServiceError = {
         code: 'INVALID_CREDENTIALS',
         message: 'Geçersiz kullanıcı adı veya şifre',
@@ -120,6 +129,35 @@ export async function login(input: LoginInput): Promise<ServiceResult<LoginResul
       details: String(error),
     };
     return { ok: false, error: serviceError };
+  }
+}
+
+/**
+ * Logout current admin user and clear Supabase session cookies
+ */
+export async function logout(): Promise<ServiceResult<void>> {
+  try {
+    const supabase = createClient();
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      return {
+        ok: false,
+        error: {
+          code: 'UNKNOWN_ERROR',
+          message: error.message,
+        },
+      };
+    }
+    return { ok: true, data: undefined };
+  } catch (error) {
+    return {
+      ok: false,
+      error: {
+        code: 'DATABASE_ERROR',
+        message: error instanceof Error ? error.message : 'Çıkış yapılamadı',
+        details: String(error),
+      },
+    };
   }
 }
 

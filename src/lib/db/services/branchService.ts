@@ -1,5 +1,8 @@
-import { createClient } from '@/lib/supabase/client';
-import { ServiceResult, ServiceError } from '../types';
+'use server';
+
+import { createClient } from '@/lib/supabase/server';
+import { getSupabaseAdmin } from '@/lib/supabase/admin';
+import { ServiceResult } from '../types';
 
 export interface BranchAdminSelect {
   id: string;
@@ -73,19 +76,37 @@ export async function createBranch(input: CreateBranchInput): Promise<ServiceRes
     return { ok: false, error: { code: 'DATABASE_ERROR', message: 'Şube oluşturulamadı', details: branchError.message } };
   }
 
-  // Create admin profile for the branch
-  const { error: profileError } = await supabase.auth.admin.createUser({
-    email: `${input.slug}@admin.com`,
-    password: input.initialPassword,
-    email_confirm: true,
-    user_metadata: {
-      role: 'branch_admin',
-      branch_id: branch.id,
-    },
-  });
+  // Create admin auth user, profile role, and branch membership using the service role client
+  try {
+    const supabaseAdmin = getSupabaseAdmin();
+    const { data: userData, error: profileError } = await supabaseAdmin.auth.admin.createUser({
+      email: `${input.slug.toLowerCase()}@admin.com`,
+      password: input.initialPassword,
+      email_confirm: true,
+      user_metadata: {
+        role: 'branch_admin',
+        branch_id: branch.id,
+      },
+    });
 
-  if (profileError) {
-    console.error('Admin profile creation failed:', profileError);
+    if (profileError || !userData?.user) {
+      console.error('Admin user creation failed:', profileError);
+    } else {
+      const userId = userData.user.id;
+      await supabaseAdmin
+        .from('profiles')
+        .update({ role: 'admin' })
+        .eq('id', userId);
+
+      await supabaseAdmin
+        .from('branch_memberships')
+        .upsert(
+          { branch_id: branch.id, profile_id: userId, role: 'manager' },
+          { onConflict: 'branch_id,profile_id' }
+        );
+    }
+  } catch (adminError) {
+    console.error('Supabase Admin client unavailable while creating branch admin:', adminError);
     // Continue anyway - branch was created successfully
   }
 

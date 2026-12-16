@@ -3,6 +3,7 @@
 import { useState, useEffect, Suspense } from 'react';
 import { useRouter } from 'next/navigation';
 import { getAllBranches, createBranch, toggleBranchStatus, deleteBranch, CreateBranchInput } from '@/lib/db/services/branchService';
+import { logout } from '@/lib/db/services/authService';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { Input } from '@/components/ui/input';
@@ -126,7 +127,10 @@ function SuperAdminContent() {
     }
   };
 
-  const handleLogout = () => {
+  const handleLogout = async () => {
+    await logout();
+    document.cookie = 'auth-token=; path=/; max-age=0';
+    router.refresh();
     router.push('/admin/login');
   };
 
